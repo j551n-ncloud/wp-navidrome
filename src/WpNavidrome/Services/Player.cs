@@ -11,8 +11,6 @@ namespace WpNavidrome
     // the background player gets the first song; the agent does the rest.
     public static class Player
     {
-        static readonly Random Rng = new Random();
-
         public static bool PlayList(IList<Track> tracks, int start, bool shuffle)
         {
             var list = tracks.ToList();
@@ -21,15 +19,19 @@ namespace WpNavidrome
             if (AppSettings.OfflineMode)
                 list = list.Where(t => Library.Instance.Has(t.Id)).ToList();
 
-            if (shuffle)
+            // The shuffle button of a list turns shuffle mode on; with shuffle
+            // mode on, a tapped song plays first and the rest is mixed.
+            if (shuffle) PlaylistStore.Shuffle = true;
+            List<string> order = null;
+            if (PlaylistStore.Shuffle && list.Count > 0)
             {
-                for (int i = list.Count - 1; i > 0; i--)
-                {
-                    int j = Rng.Next(i + 1);
-                    var tmp = list[i];
-                    list[i] = list[j];
-                    list[j] = tmp;
-                }
+                order = list.Select(t => t.Id).ToList();
+                int first = shuffle ? -1 : list.FindIndex(t => t.Id == startId);
+                var head = first >= 0 ? list[first] : null;
+                var rest = list.Where((t, i) => i != first).ToList();
+                PlaylistStore.Mix(rest);
+                if (head != null) rest.Insert(0, head);
+                list = rest;
                 start = 0;
             }
             else
@@ -43,7 +45,7 @@ namespace WpNavidrome
                 return false;
             }
 
-            PlaylistStore.Save(list, start);
+            PlaylistStore.Save(list, start, order);
             var audio = PlaylistStore.Current() ?? PlaylistStore.Move(1);
             if (audio == null)
             {

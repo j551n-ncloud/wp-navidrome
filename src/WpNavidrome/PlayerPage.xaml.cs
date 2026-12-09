@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Threading;
+using AudioPlaybackAgent;
 using Microsoft.Phone.BackgroundAudio;
 using Microsoft.Phone.Controls;
 
@@ -26,11 +27,9 @@ namespace WpNavidrome
         readonly DispatcherTimer seekTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         // Synced lyrics move on every quarter second, only while they are shown.
         readonly DispatcherTimer lyricsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-        // The sung line is big and white; the others step back, so the
-        // current line stands out with any accent color.
+        // The sung line is big and in the accent color; the others step back.
         static readonly Brush UpcomingBrush = new SolidColorBrush(Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF));
         static readonly Brush PastBrush = new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF));
-        static readonly Brush CurrentBrush = new SolidColorBrush(Colors.White);
         const double LineSize = 24, CurrentLineSize = 30;
         string shownTrackId;
         string lyricsTrackId;
@@ -54,6 +53,7 @@ namespace WpNavidrome
             base.OnNavigatedTo(e);
             BackgroundAudioPlayer.Instance.PlayStateChanged += OnPlayStateChanged;
             shownTrackId = null;
+            UpdateModeButtons();
             UpdateTrack();
             timer.Start();
         }
@@ -101,26 +101,70 @@ namespace WpNavidrome
             CoverImage.Source = null;
             if (current != null)
             {
-                int position = queue.IndexOf(current);
-                AlbumText.Text = current.Album + " · song " + (position + 1) + " of " + queue.Count;
                 bool raw = Subsonic.IsPlayable(current.Suffix) && AppSettings.MaxBitRate >= 320;
                 FormatText.Text = local || raw ? current.Suffix.ToUpper() : "MP3 · " + AppSettings.MaxBitRate + " kbps";
                 LoadCover(current.CoverId);
-
-                var accent = (Brush)Application.Current.Resources["PhoneAccentBrush"];
-                var dim = (Brush)Application.Current.Resources["DimBrush"];
-                UpNextList.ItemsSource = queue.Skip(position + 1).Take(3).Select(t =>
-                {
-                    bool offline = Library.Instance.Has(t.Id);
-                    return new UpNextEntry { Title = t.Title, State = offline ? "offline" : "stream", StateBrush = offline ? accent : dim };
-                }).ToList();
             }
             else
             {
-                AlbumText.Text = audio.Album ?? "";
                 FormatText.Text = "";
-                UpNextList.ItemsSource = null;
             }
+            ShowQueue(audio, queue);
+        }
+
+        // "song 3 of 20" and the next three songs.
+        void ShowQueue(AudioTrack audio, List<Track> queue)
+        {
+            var current = queue.FirstOrDefault(t => t.Id == audio.Tag);
+            if (current == null)
+            {
+                AlbumText.Text = audio.Album ?? "";
+                UpNextList.ItemsSource = null;
+                return;
+            }
+            int position = queue.IndexOf(current);
+            AlbumText.Text = current.Album + " · song " + (position + 1) + " of " + queue.Count;
+            var accent = (Brush)Application.Current.Resources["PhoneAccentBrush"];
+            var dim = (Brush)Application.Current.Resources["DimBrush"];
+            var next = queue.Skip(position + 1).ToList();
+            if (PlaylistStore.Repeat == RepeatMode.All) next.AddRange(queue.Take(position)); // wraps around
+            UpNextList.ItemsSource = next.Take(3).Select(t =>
+            {
+                bool offline = Library.Instance.Has(t.Id);
+                return new UpNextEntry { Title = t.Title, State = offline ? "offline" : "stream", StateBrush = offline ? accent : dim };
+            }).ToList();
+        }
+
+        void UpdateModeButtons()
+        {
+            var repeat = PlaylistStore.Repeat;
+            ShuffleIcon.Opacity = PlaylistStore.Shuffle ? 1.0 : 0.35;
+            RepeatIcon.Opacity = repeat == RepeatMode.Off ? 0.35 : 1.0;
+            RepeatIcon.Source = new BitmapImage(new Uri(
+                "/Assets/Icons/" + (repeat == RepeatMode.One ? "repeatone" : "repeat") + ".png", UriKind.Relative));
+        }
+
+        void Shuffle_Click(object sender, RoutedEventArgs e)
+        {
+            PlaylistStore.SetShuffle(!PlaylistStore.Shuffle);
+            UpdateModeButtons();
+            RefreshQueue();
+        }
+
+        // Off, then all, then one, then off again.
+        void Repeat_Click(object sender, RoutedEventArgs e)
+        {
+            PlaylistStore.Repeat = (RepeatMode)(((int)PlaylistStore.Repeat + 1) % 3);
+            UpdateModeButtons();
+            RefreshQueue();
+        }
+
+        void RefreshQueue()
+        {
+            var audio = Player.CurrentAudio();
+            if (audio == null) return;
+            int index;
+            ShowQueue(audio, Player.Queue(out index));
         }
 
         async void LoadCover(string coverId)
@@ -302,9 +346,10 @@ namespace WpNavidrome
             if (current == activeLine) return;
             activeLine = current;
 
+            var accent = (Brush)Application.Current.Resources["PhoneAccentBrush"];
             for (int i = 0; i < lyricBlocks.Count; i++)
             {
-                lyricBlocks[i].Foreground = i == current ? CurrentBrush : i < current ? PastBrush : UpcomingBrush;
+                lyricBlocks[i].Foreground = i == current ? accent : i < current ? PastBrush : UpcomingBrush;
                 lyricBlocks[i].FontSize = i == current ? CurrentLineSize : LineSize;
             }
 

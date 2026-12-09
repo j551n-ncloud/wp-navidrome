@@ -10,6 +10,61 @@
     SupportedOrientations="Portrait" Orientation="Portrait"
     shell:SystemTray.IsVisible="True">
 
+    <phone:PhoneApplicationPage.Resources>
+        <!-- Thin seek bar with a round knob, like the phone's own music player.
+             The part names are the ones the phone's Slider looks for. -->
+        <Style x:Key="ThinSlider" TargetType="Slider">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Background="Transparent">
+                            <Grid x:Name="HorizontalTemplate" Height="48">
+                                <Rectangle x:Name="HorizontalTrack" Height="4" Fill="#FF4D4D4D" IsHitTestVisible="False" VerticalAlignment="Center"/>
+                                <Rectangle x:Name="HorizontalFill" Height="4" Fill="White" IsHitTestVisible="False" VerticalAlignment="Center">
+                                    <Rectangle.Clip>
+                                        <RectangleGeometry Rect="0,0,6,4"/>
+                                    </Rectangle.Clip>
+                                </Rectangle>
+                                <Rectangle x:Name="HorizontalCenterElement" Width="24" Height="24" RadiusX="12" RadiusY="12" Fill="White" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                    <Rectangle.RenderTransform>
+                                        <TranslateTransform/>
+                                    </Rectangle.RenderTransform>
+                                </Rectangle>
+                            </Grid>
+                            <Grid x:Name="VerticalTemplate" Visibility="Collapsed">
+                                <Rectangle x:Name="VerticalTrack" Width="4" IsHitTestVisible="False"/>
+                                <Rectangle x:Name="VerticalFill" Width="4" IsHitTestVisible="False">
+                                    <Rectangle.Clip>
+                                        <RectangleGeometry Rect="0,0,4,6"/>
+                                    </Rectangle.Clip>
+                                </Rectangle>
+                                <Rectangle x:Name="VerticalCenterElement" Width="24" Height="24" VerticalAlignment="Top">
+                                    <Rectangle.RenderTransform>
+                                        <TranslateTransform/>
+                                    </Rectangle.RenderTransform>
+                                </Rectangle>
+                            </Grid>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Icon button without the ring, for shuffle and repeat. -->
+        <Style x:Key="PlainButton" TargetType="Button">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </phone:PhoneApplicationPage.Resources>
+
     <Grid x:Name="LayoutRoot" Background="Black">
         <StackPanel Margin="24,20,24,0">
             <TextBlock Text="NOW PLAYING" FontSize="14" FontFamily="{StaticResource PhoneFontFamilySemiBold}"/>
@@ -22,6 +77,15 @@
                 </Grid.ColumnDefinitions>
                 <Rectangle Width="300" Height="300" Fill="{StaticResource PanelBrush}" Tap="Cover_Tap"/>
                 <Image x:Name="CoverImage" Width="300" Height="300" Stretch="UniformToFill" Tap="Cover_Tap"/>
+                <!-- Shuffle and repeat: white when on, dim when off. -->
+                <StackPanel Grid.Column="1" Margin="4,-6,0,0" VerticalAlignment="Top" HorizontalAlignment="Left">
+                    <Button Style="{StaticResource PlainButton}" Width="64" Height="64" Click="Shuffle_Click">
+                        <Image x:Name="ShuffleIcon" Source="/Assets/Icons/shuffle.png" Width="64" Height="64" Opacity="0.35"/>
+                    </Button>
+                    <Button Style="{StaticResource PlainButton}" Width="64" Height="64" Margin="0,8,0,0" Click="Repeat_Click">
+                        <Image x:Name="RepeatIcon" Source="/Assets/Icons/repeat.png" Width="64" Height="64" Opacity="0.35"/>
+                    </Button>
+                </StackPanel>
                 <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Bottom">
                     <TextBlock x:Name="SourceText" FontSize="14" FontFamily="{StaticResource PhoneFontFamilySemiBold}" Foreground="{StaticResource PhoneAccentBrush}"/>
                     <TextBlock x:Name="FormatText" FontSize="14" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap"/>
@@ -31,7 +95,7 @@
             <TextBlock x:Name="TitleText" FontSize="28" FontFamily="{StaticResource PhoneFontFamilySemiLight}" TextTrimming="WordEllipsis" Margin="0,16,0,0"/>
             <TextBlock x:Name="AlbumText" FontSize="17" Foreground="{StaticResource DimBrush}" TextTrimming="WordEllipsis"/>
 
-            <Slider x:Name="PositionSlider" Minimum="0" Maximum="1" Margin="-12,4,-12,-30" Foreground="{StaticResource PhoneAccentBrush}" ValueChanged="PositionSlider_ValueChanged"/>
+            <Slider x:Name="PositionSlider" Style="{StaticResource ThinSlider}" Minimum="0" Maximum="1" Margin="0,4,0,-6" ValueChanged="PositionSlider_ValueChanged"/>
             <Grid Margin="0,0,0,0">
                 <TextBlock x:Name="PositionText" FontSize="14" Foreground="{StaticResource DimBrush}" HorizontalAlignment="Left"/>
                 <TextBlock x:Name="DurationText" FontSize="14" Foreground="{StaticResource DimBrush}" HorizontalAlignment="Right"/>

@@ -19,7 +19,8 @@ namespace AudioPlaybackAgent
                     player.Play();
                     break;
                 case PlayState.TrackEnded:
-                    var next = PlaylistStore.Move(1);
+                    // Repeat one plays the song again; skipping still moves on.
+                    var next = PlaylistStore.Repeat == RepeatMode.One ? PlaylistStore.Current() : PlaylistStore.Move(1);
                     if (next != null) player.Track = next;
                     break;
             }

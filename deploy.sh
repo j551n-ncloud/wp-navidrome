@@ -2,7 +2,10 @@
 # Copy the project to the Windows build PC over SSH, build it there and
 # install it on the phone that is connected to that PC by USB.
 #
-#   WP_BUILD_HOST=user@windows-pc ./deploy.sh [Debug|Release] [nodeploy]
+#   WP_BUILD_HOST=user@windows-pc ./deploy.sh [Debug|Release] [nodeploy|install]
+#
+# The default updates the installed app and keeps its data. Use "install"
+# only for the first installation: it deletes the app data on the phone.
 #
 # WP_BUILD_DIR sets the folder on the PC (default C:\build\wp-navidrome).
 set -eu
