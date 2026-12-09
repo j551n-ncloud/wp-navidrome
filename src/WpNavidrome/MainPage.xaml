@@ -27,6 +27,40 @@
             </Grid>
         </DataTemplate>
 
+        <!-- Album tile for the albums grid: cover with name and artist. -->
+        <DataTemplate x:Key="AlbumTileTemplate">
+            <StackPanel Width="140" Margin="0,0,0,12" Background="Transparent" Tap="Collection_Tap">
+                <Grid Width="140" Height="140">
+                    <Rectangle Fill="{StaticResource PanelBrush}"/>
+                    <Image Stretch="UniformToFill" Source="{Binding Cover}"/>
+                </Grid>
+                <TextBlock Text="{Binding Name}" FontSize="16" Margin="0,4,0,0" TextTrimming="WordEllipsis"/>
+                <TextBlock Text="{Binding Sub}" FontSize="13" Foreground="{StaticResource DimBrush}" TextTrimming="WordEllipsis"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Letter tile above each group; tap it to open the A to Z jump list. -->
+        <DataTemplate x:Key="LetterHeaderTemplate">
+            <Border Background="{StaticResource PhoneAccentBrush}" Width="56" Height="56" Margin="0,6,0,12" HorizontalAlignment="Left">
+                <TextBlock Text="{Binding Key}" FontSize="36" FontFamily="{StaticResource PhoneFontFamilySemiLight}" Foreground="White" Margin="8,0,0,2" VerticalAlignment="Bottom"/>
+            </Border>
+        </DataTemplate>
+
+        <Style x:Key="LetterJumpList" TargetType="phone:LongListSelector">
+            <Setter Property="LayoutMode" Value="Grid"/>
+            <Setter Property="GridCellSize" Value="111,111"/>
+            <Setter Property="Margin" Value="18,12,0,0"/>
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <Border Background="{StaticResource PhoneAccentBrush}" Width="99" Height="99" Margin="6">
+                            <TextBlock Text="{Binding Key}" FontSize="48" FontFamily="{StaticResource PhoneFontFamilySemiLight}" Foreground="White" Margin="8,0,0,4" VerticalAlignment="Bottom"/>
+                        </Border>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <DataTemplate x:Key="TrackTemplate">
             <Grid Height="60" Background="Transparent" Tap="Track_Tap">
                 <Grid.ColumnDefinitions>
@@ -63,6 +97,36 @@
                 <Grid>
                     <phone:LongListSelector x:Name="PlaylistList" ItemTemplate="{StaticResource CollectionTemplate}"/>
                     <TextBlock x:Name="PlaylistMessage" FontSize="20" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap" VerticalAlignment="Top"/>
+                </Grid>
+            </phone:PivotItem>
+
+            <phone:PivotItem Header="albums">
+                <Grid>
+                    <phone:LongListSelector x:Name="AlbumGrid" IsGroupingEnabled="True" HideEmptyGroups="True"
+                        LayoutMode="Grid" GridCellSize="152,200"
+                        ItemTemplate="{StaticResource AlbumTileTemplate}"
+                        GroupHeaderTemplate="{StaticResource LetterHeaderTemplate}"
+                        JumpListStyle="{StaticResource LetterJumpList}"
+                        ItemRealized="AlbumGrid_ItemRealized"/>
+                    <TextBlock x:Name="AlbumMessage" FontSize="20" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap" VerticalAlignment="Top"/>
+                </Grid>
+            </phone:PivotItem>
+
+            <phone:PivotItem Header="songs">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,8">
+                        <TextBlock x:Name="SongCountText" FontSize="15" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center"/>
+                        <Button x:Name="ShuffleAllButton" Content="shuffle all" HorizontalAlignment="Right" Margin="0,-12,-12,-12" Click="ShuffleAll_Click" Visibility="Collapsed"/>
+                    </Grid>
+                    <phone:LongListSelector x:Name="AllSongList" Grid.Row="1" IsGroupingEnabled="True" HideEmptyGroups="True"
+                        ItemTemplate="{StaticResource TrackTemplate}"
+                        GroupHeaderTemplate="{StaticResource LetterHeaderTemplate}"
+                        JumpListStyle="{StaticResource LetterJumpList}"/>
+                    <TextBlock x:Name="SongMessage" Grid.Row="1" FontSize="20" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap" VerticalAlignment="Top"/>
                 </Grid>
             </phone:PivotItem>
 

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using AudioPlaybackAgent;
@@ -62,6 +64,16 @@ namespace WpNavidrome
             private set { cover = value; Notify("Cover"); }
         }
 
+        bool coverRequested;
+
+        // Loads the cover once, when the item first comes on screen.
+        public void EnsureCover(int size)
+        {
+            if (coverRequested) return;
+            coverRequested = true;
+            LoadCover(size);
+        }
+
         public async void LoadCover(int size)
         {
             try
@@ -119,6 +131,35 @@ namespace WpNavidrome
             TextVisibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             ButtonVisibility = button ? Visibility.Visible : Visibility.Collapsed;
             Notify("StateText", "DoneVisibility", "DeleteVisibility", "TextVisibility", "ButtonVisibility");
+        }
+    }
+
+    // One letter of an A to Z list, for the LongListSelector jump list.
+    public class Group<T> : List<T>
+    {
+        public Group(string key, IEnumerable<T> items) : base(items)
+        {
+            Key = key;
+        }
+
+        public string Key { get; private set; }
+
+        // "#" for names that do not start with a plain letter, then a to z.
+        public static List<Group<T>> ByLetter(IEnumerable<T> items, Func<T, string> name)
+        {
+            return items
+                .OrderBy(name, StringComparer.CurrentCultureIgnoreCase)
+                .GroupBy(i => KeyOf(name(i)))
+                .OrderBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => new Group<T>(g.Key, g))
+                .ToList();
+        }
+
+        static string KeyOf(string name)
+        {
+            var n = (name ?? "").TrimStart();
+            var c = n.Length == 0 ? '#' : char.ToLowerInvariant(n[0]);
+            return c >= 'a' && c <= 'z' ? c.ToString() : "#";
         }
     }
 }

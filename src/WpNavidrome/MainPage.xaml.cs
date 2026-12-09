@@ -15,14 +15,24 @@ namespace WpNavidrome
 {
     public partial class MainPage : PhoneApplicationPage
     {
-        const int OfflinePivot = 2;
+        const int AlbumsPivot = 1;
+        const int SongsPivot = 2;
+        const int OfflinePivot = 4;
+        // Songs queued when a song of the full list starts: the list has
+        // thousands, and the agent reads the whole queue on every song change.
+        const int QueueWindow = 200;
 
         readonly ObservableCollection<CollectionItem> playlists = new ObservableCollection<CollectionItem>();
         List<Track> searchTracks = new List<Track>();
         List<TrackItem> searchItems = new List<TrackItem>();
         List<Track> offlineTracks = new List<Track>();
         List<TrackItem> offlineItems = new List<TrackItem>();
+        List<Track> allSongs = new List<Track>();
+        List<TrackItem> songItems = new List<TrackItem>();
+        Dictionary<string, TrackItem> songItemsById = new Dictionary<string, TrackItem>();
         bool loaded;
+        bool albumsLoaded, albumsLoading;
+        bool songsLoaded, songsLoading;
         bool offlineDirty = true;
         bool settingCheckBox;
 
@@ -104,6 +114,7 @@ namespace WpNavidrome
         {
             UpdatePlaylistStatus();
             foreach (var item in searchItems) item.Refresh();
+            foreach (var item in songItems) item.Refresh();
             offlineDirty = true;
             if (MainPivot.SelectedIndex == OfflinePivot) RefreshOffline();
         }
@@ -111,11 +122,85 @@ namespace WpNavidrome
         void OnTrackChanged(string id)
         {
             foreach (var item in searchItems.Where(i => i.Track.Id == id)) item.Refresh();
+            TrackItem songItem;
+            if (id != null && songItemsById.TryGetValue(id, out songItem)) songItem.Refresh();
         }
 
         void MainPivot_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {
             if (MainPivot.SelectedIndex == OfflinePivot && offlineDirty) RefreshOffline();
+            if (!AppSettings.IsConfigured) return;
+            if (MainPivot.SelectedIndex == AlbumsPivot && !albumsLoaded) LoadAlbumsAsync();
+            if (MainPivot.SelectedIndex == SongsPivot && !songsLoaded) LoadSongsAsync();
+        }
+
+        // All albums as a cover grid, A to Z. Loaded the first time the
+        // pivot opens; covers load only for tiles that come on screen.
+        async void LoadAlbumsAsync()
+        {
+            if (albumsLoading) return;
+            albumsLoading = true;
+            AlbumMessage.Text = "loading albums...";
+            AlbumMessage.Visibility = Visibility.Visible;
+            try
+            {
+                var albums = await Subsonic.GetAllAlbumsAsync();
+                var items = albums.Select(a => new CollectionItem(a, a.Artist));
+                AlbumGrid.ItemsSource = Group<CollectionItem>.ByLetter(items, i => i.Name);
+                albumsLoaded = true;
+                AlbumMessage.Text = "no albums on the server";
+                AlbumMessage.Visibility = albums.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            catch (Exception ex)
+            {
+                AlbumMessage.Text = ex.Message;
+            }
+            albumsLoading = false;
+        }
+
+        void AlbumGrid_ItemRealized(object sender, ItemRealizationEventArgs e)
+        {
+            if (e.ItemKind != LongListSelectorItemKind.Item) return;
+            var item = e.Container.Content as CollectionItem;
+            if (item != null) item.EnsureCover(220);
+        }
+
+        // All songs, A to Z by title.
+        async void LoadSongsAsync()
+        {
+            if (songsLoading) return;
+            songsLoading = true;
+            SongMessage.Text = "loading songs...";
+            SongMessage.Visibility = Visibility.Visible;
+            try
+            {
+                var songs = await Subsonic.GetAllSongsAsync();
+                var groups = Group<TrackItem>.ByLetter(
+                    songs.Select(t => new TrackItem(t, "", t.Artist)), i => i.Title);
+                songItems = groups.SelectMany(g => g).ToList();
+                allSongs = songItems.Select(i => i.Track).ToList();
+                songItemsById = new Dictionary<string, TrackItem>();
+                foreach (var i in songItems) songItemsById[i.Track.Id ?? ""] = i;
+                AllSongList.ItemsSource = groups;
+                songsLoaded = true;
+                SongCountText.Text = songs.Count + " songs";
+                ShuffleAllButton.Visibility = songs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                SongMessage.Text = "no songs on the server";
+                SongMessage.Visibility = songs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            catch (Exception ex)
+            {
+                SongMessage.Text = ex.Message;
+            }
+            songsLoading = false;
+        }
+
+        void ShuffleAll_Click(object sender, RoutedEventArgs e)
+        {
+            var pool = AppSettings.OfflineMode ? allSongs.Where(t => Library.Instance.Has(t.Id)).ToList() : allSongs.ToList();
+            var rng = new Random();
+            var pick = pool.OrderBy(t => rng.Next()).Take(QueueWindow).ToList();
+            if (Player.PlayList(pick, 0, false)) OpenPlayer();
         }
 
         void RefreshOffline()
@@ -239,9 +324,11 @@ namespace WpNavidrome
             if (item == null) return;
 
             int index = searchItems.IndexOf(item);
-            bool started = index >= 0
-                ? Player.PlayList(searchTracks, index, false)
-                : Player.PlayList(offlineTracks, Math.Max(0, offlineItems.IndexOf(item)), false);
+            int songIndex = index < 0 ? songItems.IndexOf(item) : -1;
+            bool started;
+            if (index >= 0) started = Player.PlayList(searchTracks, index, false);
+            else if (songIndex >= 0) started = Player.PlayList(allSongs.Skip(songIndex).Take(QueueWindow).ToList(), 0, false);
+            else started = Player.PlayList(offlineTracks, Math.Max(0, offlineItems.IndexOf(item)), false);
             if (started) OpenPlayer();
         }
 
@@ -282,6 +369,7 @@ namespace WpNavidrome
             if (settingCheckBox) return;
             AppSettings.OfflineMode = OfflineModeBox.IsChecked == true;
             foreach (var item in searchItems) item.Refresh();
+            foreach (var item in songItems) item.Refresh();
             var ignored = LoadPlaylistsAsync();
         }
 
@@ -323,7 +411,9 @@ namespace WpNavidrome
 
         async void Refresh_Click(object sender, EventArgs e)
         {
-            await LoadPlaylistsAsync();
+            if (MainPivot.SelectedIndex == AlbumsPivot) LoadAlbumsAsync();
+            else if (MainPivot.SelectedIndex == SongsPivot) LoadSongsAsync();
+            else await LoadPlaylistsAsync();
         }
 
         void Settings_Click(object sender, EventArgs e)

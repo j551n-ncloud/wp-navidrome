@@ -16,6 +16,8 @@ namespace WpNavidrome
 
         const string FileName = "library.xml";
         readonly Dictionary<string, Track> items = new Dictionary<string, Track>();
+        // Songs that also have a copy in the phone's music library.
+        readonly HashSet<string> inSystem = new HashSet<string>();
 
         // Raised on the UI thread after any change.
         public event Action Changed;
@@ -26,8 +28,11 @@ namespace WpNavidrome
             if (xml == null) return;
             try
             {
-                foreach (var t in XElement.Parse(xml).Elements("track").Select(Track.FromXml))
+                var root = XElement.Parse(xml);
+                foreach (var t in root.Elements("track").Select(Track.FromXml))
                     items[t.Id] = t;
+                foreach (var id in root.Elements("system").Select(e => (string)e.Attribute("id")))
+                    if (id != null) inSystem.Add(id);
             }
             catch (Exception)
             {
@@ -43,6 +48,26 @@ namespace WpNavidrome
         public List<Track> All()
         {
             lock (items) return items.Values.OrderByDescending(t => t.Added).ToList();
+        }
+
+        public bool IsInSystem(string id)
+        {
+            lock (items) return id != null && inSystem.Contains(id);
+        }
+
+        public void MarkInSystem(string id)
+        {
+            lock (items)
+            {
+                inSystem.Add(id);
+                Save();
+            }
+        }
+
+        // Songs on the phone without a copy in the music library yet.
+        public List<Track> NotInSystem()
+        {
+            lock (items) return items.Values.Where(t => !inSystem.Contains(t.Id)).OrderBy(t => t.Added).ToList();
         }
 
         public long TotalBytes()
@@ -62,8 +87,11 @@ namespace WpNavidrome
             RaiseChanged();
         }
 
+        // Deletes the songs, their lyrics and their music library copies.
+        // Call it on the UI thread (the music library needs it).
         public void Remove(IEnumerable<string> ids)
         {
+            var systemCopies = new List<Track>();
             using (var store = IsolatedStorageFile.GetUserStoreForApplication())
             lock (items)
             {
@@ -71,16 +99,23 @@ namespace WpNavidrome
                 {
                     var file = PlaylistStore.FindLocalFile(store, id);
                     if (file != null) store.DeleteFile(file);
+                    var lyrics = Subsonic.LyricsPath(id);
+                    if (store.FileExists(lyrics)) store.DeleteFile(lyrics);
+                    Track t;
+                    if (inSystem.Remove(id) && items.TryGetValue(id, out t)) systemCopies.Add(t);
                     items.Remove(id);
                 }
                 Save();
             }
+            foreach (var t in systemCopies) SystemMusic.Delete(t);
             RaiseChanged();
         }
 
         void Save()
         {
-            Storage.WriteText(FileName, new XElement("library", items.Values.Select(t => t.ToXml())).ToString());
+            Storage.WriteText(FileName, new XElement("library",
+                items.Values.Select(t => t.ToXml()),
+                inSystem.Select(id => new XElement("system", new XAttribute("id", id)))).ToString());
         }
 
         void RaiseChanged()

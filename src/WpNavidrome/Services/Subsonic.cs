@@ -42,6 +42,14 @@ namespace WpNavidrome
         public string Text { get; set; }
     }
 
+    // Lyrics and where they came from: "server" or "phone" (saved with a download).
+    public class LyricsResult
+    {
+        public List<LyricLine> Lines;
+        public string Source;
+        public bool Synced { get { return Lines != null && Lines.Any(l => l.StartMs >= 0); } }
+    }
+
     public static class Subsonic
     {
         const string ApiVersion = "1.16.1";
@@ -145,6 +153,38 @@ namespace WpNavidrome
             return album.Descendants(Ns + "song").Select(e => ToTrack(e, name)).ToList();
         }
 
+        const int PageSize = 500;
+
+        // Every album on the server, page by page (getAlbumList2 returns at
+        // most 500 at a time).
+        public static async Task<List<Collection>> GetAllAlbumsAsync()
+        {
+            var all = new List<Collection>();
+            for (int offset = 0; ; offset += PageSize)
+            {
+                var root = await CallAsync("getAlbumList2", "type", "alphabeticalByName",
+                    "size", PageSize.ToString(), "offset", offset.ToString());
+                var page = root.Descendants(Ns + "album").Select(ToAlbum).ToList();
+                all.AddRange(page);
+                if (page.Count < PageSize) return all;
+            }
+        }
+
+        // Every song on the server: Navidrome returns all songs for the
+        // query "" (two quote marks), page by page.
+        public static async Task<List<Track>> GetAllSongsAsync()
+        {
+            var all = new List<Track>();
+            for (int offset = 0; ; offset += PageSize)
+            {
+                var root = await CallAsync("search3", "query", "\"\"", "artistCount", "0", "albumCount", "0",
+                    "songCount", PageSize.ToString(), "songOffset", offset.ToString());
+                var page = root.Descendants(Ns + "song").Select(e => ToTrack(e, "all songs")).ToList();
+                all.AddRange(page);
+                if (page.Count < PageSize) return all;
+            }
+        }
+
         public static async Task<List<Collection>> GetArtistAlbumsAsync(string artistId)
         {
             var root = await CallAsync("getArtist", "id", artistId);
@@ -167,47 +207,107 @@ namespace WpNavidrome
             return result;
         }
 
-        // Plain lyrics from the server, or null if it has none for this song.
-        // Lyrics as lines. Synced lyrics (from a .lrc file or tag) have a start
-        // time per line; plain lyrics come back with StartMs = -1. Tries the
-        // OpenSubsonic getLyricsBySongId first (Navidrome 0.53+), then the old
-        // getLyrics by artist and title. Returns null if there are none.
-        public static async Task<List<LyricLine>> GetLyricLinesAsync(string songId, string artist, string title)
+        // Lyrics of a song as lines, with where they came from. Synced lyrics
+        // (from a .lrc file, a tag or a lyrics plugin) have a start time per
+        // line; plain lyrics have StartMs = -1. Songs on the phone keep their
+        // lyrics in Lyrics/<id>.lrc, so these also show offline. Returns null
+        // if there are none.
+        public static async Task<LyricsResult> GetLyricsForAsync(string songId, string artist, string title)
+        {
+            bool onPhone = Library.Instance.Has(songId);
+            var saved = LoadSavedLyrics(songId);
+            if (saved != null && (onPhone || AppSettings.OfflineMode)) return saved;
+
+            var lines = await FetchLyricLinesAsync(songId, artist, title);
+            if (lines == null) return saved;
+            if (onPhone) SaveLyrics(songId, lines);
+            return new LyricsResult { Lines = lines, Source = "server" };
+        }
+
+        // Called after a download, so the lyrics are on the phone with the song.
+        public static async Task DownloadLyricsAsync(Track t)
+        {
+            try
+            {
+                var lines = await FetchLyricLinesAsync(t.Id, t.Artist, t.Title).ConfigureAwait(false);
+                if (lines != null) SaveLyrics(t.Id, lines);
+            }
+            catch (Exception)
+            {
+                // A song without lyrics is fine.
+            }
+        }
+
+        public static string LyricsPath(string songId)
+        {
+            return "Lyrics/" + Md5.HexOf(songId ?? "") + ".lrc";
+        }
+
+        static void SaveLyrics(string songId, List<LyricLine> lines)
+        {
+            var sb = new StringBuilder();
+            foreach (var l in lines)
+            {
+                if (l.StartMs >= 0)
+                    sb.Append('[').Append(l.StartMs / 60000).Append(':')
+                      .Append((l.StartMs / 1000 % 60).ToString("00")).Append('.')
+                      .Append((l.StartMs % 1000).ToString("000")).Append(']');
+                sb.Append(l.Text).Append('\n');
+            }
+            Storage.WriteText(LyricsPath(songId), sb.ToString());
+        }
+
+        static LyricsResult LoadSavedLyrics(string songId)
+        {
+            if (string.IsNullOrEmpty(songId)) return null;
+            var text = Storage.ReadText(LyricsPath(songId));
+            if (string.IsNullOrEmpty(text)) return null;
+            var lines = ParseLyricsText(text);
+            return lines == null ? null : new LyricsResult { Lines = lines, Source = "phone" };
+        }
+
+        static async Task<List<LyricLine>> FetchLyricLinesAsync(string songId, string artist, string title)
         {
             if (!string.IsNullOrEmpty(songId))
             {
-                try
+                // Two tries: through the tunnel a single request can fail, and
+                // the old getLyrics below has no timing, so it is a last resort.
+                for (int attempt = 0; attempt < 2; attempt++)
                 {
-                    var root = await CallAsync("getLyricsBySongId", "id", songId);
-                    var sets = root.Descendants(Ns + "structuredLyrics").ToList();
-                    var set = sets.FirstOrDefault(s => (string)s.Attribute("synced") == "true") ?? sets.FirstOrDefault();
-                    if (set != null)
+                    try
                     {
-                        bool synced = (string)set.Attribute("synced") == "true";
-                        // LRC offset: positive shows the lines earlier.
-                        int offset = (int?)set.Attribute("offset") ?? 0;
-                        if (synced)
-                        {
-                            var lines = set.Elements(Ns + "line").Select(l => new LyricLine
-                            {
-                                StartMs = l.Attribute("start") != null ? Math.Max(0, (int)l.Attribute("start") - offset) : -1,
-                                Text = CleanLyric(l.Value)
-                            }).OrderBy(l => l.StartMs).ToList();
-                            if (lines.Any(l => l.Text.Length > 0)) return lines;
-                        }
-                        // Marked unsynced, but the text may still be raw LRC.
-                        var raw = string.Join("\n", set.Elements(Ns + "line").Select(l => l.Value));
-                        var parsed = ParseLyricsText(raw);
-                        if (parsed != null) return parsed;
+                        var root = await CallAsync("getLyricsBySongId", "id", songId).ConfigureAwait(false);
+                        return LinesFromStructured(root);
+                    }
+                    catch (Exception)
+                    {
                     }
                 }
-                catch (Exception)
-                {
-                    // Server without OpenSubsonic lyrics: fall back below.
-                }
             }
-            var text = await GetLyricsAsync(artist, title);
+            var text = await GetLyricsAsync(artist, title).ConfigureAwait(false);
             return text == null ? null : ParseLyricsText(text);
+        }
+
+        static List<LyricLine> LinesFromStructured(XElement root)
+        {
+            var sets = root.Descendants(Ns + "structuredLyrics").ToList();
+            var set = sets.FirstOrDefault(s => (string)s.Attribute("synced") == "true") ?? sets.FirstOrDefault();
+            if (set == null) return null;
+            bool synced = (string)set.Attribute("synced") == "true";
+            // LRC offset: positive shows the lines earlier.
+            int offset = (int?)set.Attribute("offset") ?? 0;
+            if (synced)
+            {
+                var lines = set.Elements(Ns + "line").Select(l => new LyricLine
+                {
+                    StartMs = l.Attribute("start") != null ? Math.Max(0, (int)(long)l.Attribute("start") - offset) : -1,
+                    Text = CleanLyric(l.Value)
+                }).OrderBy(l => l.StartMs).ToList();
+                if (lines.Any(l => l.Text.Length > 0)) return lines;
+            }
+            // Marked unsynced, but the text may still be raw LRC.
+            var raw = string.Join("\n", set.Elements(Ns + "line").Select(l => l.Value));
+            return ParseLyricsText(raw);
         }
 
         // [mm:ss.xx] line times; also catches several times on one line.

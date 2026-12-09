@@ -18,13 +18,17 @@ WpNavidrome is a Navidrome client for Windows Phone 8 and 8.1. It shows your pla
 ## Features
 
 - Playlists, albums and search (artists, albums, songs).
+- All albums as a cover grid and all songs as a list, both A to Z. Tap a letter to jump to another letter.
+- "shuffle all" on the songs page plays 200 random songs of the library.
 - Playback in the background, also with the screen locked. The lock screen and the volume overlay show the controls.
 - Downloads of single songs, whole playlists or whole albums.
 - Conversion to MP3 on the server for formats that the phone cannot play (FLAC, WEBM, WAV).
 - Offline mode: the app shows and plays only downloaded music.
 - Album covers are stored on the phone and also show offline.
 - A seek slider in the player moves to any point of the song.
-- Lyrics: tap the cover in the player. Synced lyrics (`.lrc` files on the server) follow the song line by line. Tap a line to go to it.
+- Lyrics: tap the cover in the player. Synced lyrics (`.lrc` files on the server) follow the song line by line. The current line is large and white. Tap a line to go to it.
+- Downloaded songs keep their lyrics on the phone, so the lyrics also show offline.
+- Downloads can also go into the phone music library (Music + Videos and other apps). This setting uses the storage space twice, because the app also keeps its own copy.
 - Delete downloaded songs with the delete button, or hold an album on the offline page to delete all its songs.
 - The password is stored encrypted on the phone.
 

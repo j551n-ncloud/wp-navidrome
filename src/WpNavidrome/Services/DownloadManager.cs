@@ -10,7 +10,9 @@ using Microsoft.Phone.Shell;
 
 namespace WpNavidrome
 {
-    // Downloads songs one after another into Music/<id>.<ext>. Runs while the
+    // Downloads songs one after another into Music/<id>.<ext>, with their
+    // lyrics, and copies them into the phone's music library if that is on.
+    // Runs while the
     // app is open; with idle detection off it also keeps going when the
     // screen locks. Songs in a format the phone cannot play are fetched as
     // MP3 through the server's transcoder.
@@ -230,7 +232,11 @@ namespace WpNavidrome
             }
 
             Library.Instance.Add(t, written);
-            if (AppSettings.CacheCovers) await CoverCache.EnsureAsync(t.CoverId).ConfigureAwait(false);
+            if (AppSettings.CacheCovers || AppSettings.SaveToMusicLibrary)
+                await CoverCache.EnsureAsync(t.CoverId).ConfigureAwait(false);
+            await Subsonic.DownloadLyricsAsync(t).ConfigureAwait(false);
+            if (AppSettings.SaveToMusicLibrary && await SystemMusic.SaveAsync(t, target).ConfigureAwait(false))
+                Library.Instance.MarkInSystem(t.Id);
         }
 
         void UpdateStatus()

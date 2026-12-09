@@ -74,6 +74,7 @@
     <Compile Include="Services\Player.cs" />
     <Compile Include="Services\Storage.cs" />
     <Compile Include="Services\Subsonic.cs" />
+    <Compile Include="Services\SystemMusic.cs" />
     <Compile Include="Services\Ui.cs" />
     <Compile Include="ViewModels\Items.cs" />
   </ItemGroup>

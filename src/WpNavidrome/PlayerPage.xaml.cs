@@ -26,7 +26,12 @@ namespace WpNavidrome
         readonly DispatcherTimer seekTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         // Synced lyrics move on every quarter second, only while they are shown.
         readonly DispatcherTimer lyricsTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-        static readonly Brush UpcomingBrush = new SolidColorBrush(Color.FromArgb(0xB0, 0xFF, 0xFF, 0xFF));
+        // The sung line is big and white; the others step back, so the
+        // current line stands out with any accent color.
+        static readonly Brush UpcomingBrush = new SolidColorBrush(Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF));
+        static readonly Brush PastBrush = new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF));
+        static readonly Brush CurrentBrush = new SolidColorBrush(Colors.White);
+        const double LineSize = 24, CurrentLineSize = 30;
         string shownTrackId;
         string lyricsTrackId;
         List<LyricLine> lyricLines;
@@ -210,23 +215,25 @@ namespace WpNavidrome
             LyricsStatus.Text = "loading lyrics...";
             LyricsLines.Children.Clear();
             lyricLines = null;
-            List<LyricLine> lines;
+            LyricsResult result;
             try
             {
-                lines = await Subsonic.GetLyricLinesAsync(audio.Tag, audio.Artist, audio.Title);
+                result = await Subsonic.GetLyricsForAsync(audio.Tag, audio.Artist, audio.Title);
             }
             catch (Exception)
             {
-                lines = null;
+                result = null;
             }
             if (lyricsTrackId != audio.Tag) return; // the song changed meanwhile
-            ShowLyrics(lines);
+            if (result == null) lyricsTrackId = null; // try again on the next tap
+            ShowLyrics(result);
         }
 
-        void ShowLyrics(List<LyricLine> lines)
+        void ShowLyrics(LyricsResult result)
         {
             LyricsLines.Children.Clear();
             lyricBlocks = new List<TextBlock>();
+            var lines = result != null ? result.Lines : null;
             lyricLines = lines;
             activeLine = -2;
             if (lines == null || lines.Count == 0)
@@ -235,14 +242,17 @@ namespace WpNavidrome
                 return;
             }
             bool synced = IsSynced();
-            LyricsStatus.Text = synced ? "" : "these lyrics have no timing, so they do not follow the song";
+            var from = result.Source == "phone" ? "saved on the phone" : "from the server";
+            LyricsStatus.Text = synced
+                ? "synced, " + from + " · tap a line to jump there"
+                : "plain lyrics " + from + ": no timing for this song, so they do not follow it";
             for (int i = 0; i < lines.Count; i++)
             {
                 var line = lines[i];
                 var block = new TextBlock
                 {
                     Text = line.Text.Length > 0 ? line.Text : " ",
-                    FontSize = 24,
+                    FontSize = LineSize,
                     FontFamily = (FontFamily)Application.Current.Resources["PhoneFontFamilySemiLight"],
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 6, 0, 6),
@@ -292,15 +302,17 @@ namespace WpNavidrome
             if (current == activeLine) return;
             activeLine = current;
 
-            var accent = (Brush)Application.Current.Resources["PhoneAccentBrush"];
-            var past = (Brush)Application.Current.Resources["DimBrush"];
             for (int i = 0; i < lyricBlocks.Count; i++)
-                lyricBlocks[i].Foreground = i == current ? accent : i < current ? past : UpcomingBrush;
+            {
+                lyricBlocks[i].Foreground = i == current ? CurrentBrush : i < current ? PastBrush : UpcomingBrush;
+                lyricBlocks[i].FontSize = i == current ? CurrentLineSize : LineSize;
+            }
 
             if (current >= 0)
             {
                 try
                 {
+                    LyricsContent.UpdateLayout(); // the bigger line moved the ones below
                     // Keep the sung line in the upper third, where the eye reads.
                     var y = lyricBlocks[current].TransformToVisual(LyricsContent).Transform(new Point(0, 0)).Y;
                     LyricsScroll.ScrollToVerticalOffset(Math.Max(0, y - LyricsScroll.ViewportHeight / 3));

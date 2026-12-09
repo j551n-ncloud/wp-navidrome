@@ -50,6 +50,14 @@
                         <TextBlock Text="covers stay on the phone for offline use" FontSize="14" Foreground="{StaticResource DimBrush}"/>
                     </StackPanel>
                 </CheckBox>
+                <CheckBox x:Name="SystemBox">
+                    <StackPanel>
+                        <TextBlock Text="save in the phone's music library" FontSize="20" TextWrapping="Wrap"/>
+                        <TextBlock Text="downloads also show in Music + Videos and other apps, but use their space twice" FontSize="14" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </CheckBox>
+                <Button x:Name="CopyButton" Content="copy offline songs to the library" HorizontalAlignment="Left" Click="CopyToLibrary_Click"/>
+                <TextBlock x:Name="CopyStatus" FontSize="15" Foreground="{StaticResource PhoneAccentBrush}" TextWrapping="Wrap" Margin="12,0"/>
                 <Button x:Name="BitrateButton" HorizontalAlignment="Left" Click="Bitrate_Click"/>
             </StackPanel>
         </ScrollViewer>

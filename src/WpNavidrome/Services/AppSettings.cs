@@ -77,6 +77,14 @@ namespace WpNavidrome
             set { Set("covers", value); }
         }
 
+        // Also copy each download into the phone's music library
+        // (Music + Videos). Costs the space twice.
+        public static bool SaveToMusicLibrary
+        {
+            get { return Get("system", true); }
+            set { Set("system", value); }
+        }
+
         public static bool OfflineMode
         {
             get { return Get("offline", false); }
