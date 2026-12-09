@@ -1,0 +1,64 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Navigation;
+using Microsoft.Phone.Controls;
+using Microsoft.Phone.Shell;
+
+namespace WpNavidrome
+{
+    public partial class App : Application
+    {
+        public static PhoneApplicationFrame RootFrame { get; private set; }
+
+        // Set by the settings page when the server or login changed, so the
+        // main page loads the playlists again.
+        public static bool ReloadNeeded { get; set; }
+
+        bool phoneApplicationInitialized;
+
+        public App()
+        {
+            UnhandledException += Application_UnhandledException;
+            InitializeComponent();
+            InitializePhoneApplication();
+        }
+
+        void Application_Launching(object sender, LaunchingEventArgs e) { }
+        void Application_Activated(object sender, ActivatedEventArgs e) { }
+        void Application_Deactivated(object sender, DeactivatedEventArgs e) { }
+        void Application_Closing(object sender, ClosingEventArgs e) { }
+
+        void RootFrame_NavigationFailed(object sender, NavigationFailedEventArgs e)
+        {
+            if (Debugger.IsAttached) Debugger.Break();
+        }
+
+        void Application_UnhandledException(object sender, ApplicationUnhandledExceptionEventArgs e)
+        {
+            if (Debugger.IsAttached)
+            {
+                Debugger.Break();
+                return;
+            }
+            // Show the error instead of closing the app without a word.
+            e.Handled = true;
+            Deployment.Current.Dispatcher.BeginInvoke(() =>
+                MessageBox.Show(e.ExceptionObject.Message, "something went wrong", MessageBoxButton.OK));
+        }
+
+        void InitializePhoneApplication()
+        {
+            if (phoneApplicationInitialized) return;
+            RootFrame = new PhoneApplicationFrame();
+            RootFrame.Navigated += CompleteInitializePhoneApplication;
+            RootFrame.NavigationFailed += RootFrame_NavigationFailed;
+            phoneApplicationInitialized = true;
+        }
+
+        void CompleteInitializePhoneApplication(object sender, NavigationEventArgs e)
+        {
+            if (RootVisual != RootFrame) RootVisual = RootFrame;
+            RootFrame.Navigated -= CompleteInitializePhoneApplication;
+        }
+    }
+}

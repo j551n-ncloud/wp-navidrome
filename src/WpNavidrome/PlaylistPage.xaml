@@ -1,0 +1,82 @@
+<phone:PhoneApplicationPage
+    x:Class="WpNavidrome.PlaylistPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:phone="clr-namespace:Microsoft.Phone.Controls;assembly=Microsoft.Phone"
+    xmlns:shell="clr-namespace:Microsoft.Phone.Shell;assembly=Microsoft.Phone"
+    FontFamily="{StaticResource PhoneFontFamilyNormal}"
+    FontSize="{StaticResource PhoneFontSizeNormal}"
+    Foreground="White"
+    SupportedOrientations="Portrait" Orientation="Portrait"
+    shell:SystemTray.IsVisible="True">
+
+    <phone:PhoneApplicationPage.Resources>
+        <DataTemplate x:Key="TrackTemplate">
+            <Grid Height="56" Background="Transparent" Tap="Track_Tap">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="40"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="64"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding No}" FontSize="17" Foreground="#FF6B6B6B" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" FontSize="20" FontFamily="{StaticResource PhoneFontFamilySemiLight}" TextTrimming="WordEllipsis"/>
+                    <TextBlock Text="{Binding Sub}" FontSize="14" Foreground="{StaticResource DimBrush}" TextTrimming="WordEllipsis" Visibility="{Binding SubVisibility}"/>
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding Length}" FontSize="14" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center" Margin="8,0"/>
+                <Grid Grid.Column="3">
+                    <Button Style="{StaticResource RoundButton}" Width="44" Height="44" HorizontalAlignment="Right" Click="TrackDelete_Click" Visibility="{Binding DeleteVisibility}">
+                        <Image Source="/Assets/Icons/delete.png" Width="44" Height="44"/>
+                    </Button>
+                    <TextBlock Text="{Binding StateText}" FontSize="14" Foreground="{StaticResource PhoneAccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="{Binding TextVisibility}"/>
+                    <Button Style="{StaticResource RoundButton}" Width="44" Height="44" HorizontalAlignment="Right" Click="TrackDownload_Click" Visibility="{Binding ButtonVisibility}">
+                        <Image Source="/Assets/Icons/download.png" Width="44" Height="44"/>
+                    </Button>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+    </phone:PhoneApplicationPage.Resources>
+
+    <Grid x:Name="LayoutRoot" Background="Black">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="24,20,24,0">
+            <TextBlock x:Name="KindText" Text="NAVIDROME · PLAYLIST" FontSize="14" FontFamily="{StaticResource PhoneFontFamilySemiBold}"/>
+            <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="112"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Rectangle Width="112" Height="112" Fill="{StaticResource PanelBrush}" VerticalAlignment="Top"/>
+                <Image x:Name="CoverImage" Width="112" Height="112" Stretch="UniformToFill" VerticalAlignment="Top"/>
+                <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                    <TextBlock x:Name="TitleText" FontSize="32" FontFamily="{StaticResource PhoneFontFamilySemiLight}" TextWrapping="Wrap" MaxHeight="80" LineHeight="38"/>
+                    <TextBlock x:Name="SubText" FontSize="16" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Margin="-12,8,0,0">
+                <Button Content="play all" Click="PlayAll_Click"/>
+                <Button Content="download all" Click="DownloadAll_Click"/>
+            </StackPanel>
+            <StackPanel x:Name="DownloadPanel" Visibility="Collapsed" Margin="0,4,0,0">
+                <TextBlock x:Name="DownloadText" FontSize="15" Foreground="{StaticResource DimBrush}"/>
+                <ProgressBar x:Name="DownloadBar" Maximum="1" Margin="-12,6,-12,0" Foreground="{StaticResource PhoneAccentBrush}"/>
+            </StackPanel>
+            <TextBlock x:Name="Message" FontSize="20" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+        </StackPanel>
+
+        <phone:LongListSelector x:Name="TrackList" Grid.Row="1" Margin="24,8,12,0" ItemTemplate="{StaticResource TrackTemplate}"/>
+    </Grid>
+
+    <phone:PhoneApplicationPage.ApplicationBar>
+        <shell:ApplicationBar BackgroundColor="#FF2B2B2B" ForegroundColor="White">
+            <shell:ApplicationBarIconButton IconUri="/Assets/Icons/shuffle.png" Text="shuffle" Click="Shuffle_Click"/>
+            <shell:ApplicationBarIconButton IconUri="/Assets/Icons/pause.png" Text="pause dl" Click="PauseDownloads_Click"/>
+            <shell:ApplicationBarIconButton IconUri="/Assets/Icons/delete.png" Text="remove" Click="Remove_Click"/>
+        </shell:ApplicationBar>
+    </phone:PhoneApplicationPage.ApplicationBar>
+</phone:PhoneApplicationPage>

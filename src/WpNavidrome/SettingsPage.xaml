@@ -1,0 +1,57 @@
+<phone:PhoneApplicationPage
+    x:Class="WpNavidrome.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:phone="clr-namespace:Microsoft.Phone.Controls;assembly=Microsoft.Phone"
+    xmlns:shell="clr-namespace:Microsoft.Phone.Shell;assembly=Microsoft.Phone"
+    FontFamily="{StaticResource PhoneFontFamilyNormal}"
+    FontSize="{StaticResource PhoneFontSizeNormal}"
+    Foreground="White"
+    SupportedOrientations="Portrait" Orientation="Portrait"
+    shell:SystemTray.IsVisible="True">
+
+    <Grid x:Name="LayoutRoot" Background="Black">
+        <ScrollViewer>
+            <StackPanel Margin="12,20,12,24">
+                <TextBlock Text="NAVIDROME" FontSize="14" FontFamily="{StaticResource PhoneFontFamilySemiBold}" Margin="12,0"/>
+                <TextBlock Text="settings" FontSize="56" FontFamily="{StaticResource PhoneFontFamilyLight}" Margin="9,-4,12,0"/>
+
+                <TextBlock Text="server address" FontSize="15" Foreground="{StaticResource DimBrush}" Margin="12,10,12,0"/>
+                <TextBox x:Name="ServerBox" InputScope="Url"/>
+                <TextBlock Text="for example http://192.168.0.10:4533, plain HTTP works best on this phone" FontSize="13" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap" Margin="12,-6,12,0"/>
+
+                <TextBlock Text="user name" FontSize="15" Foreground="{StaticResource DimBrush}" Margin="12,10,12,0"/>
+                <TextBox x:Name="UserBox"/>
+
+                <TextBlock Text="password" FontSize="15" Foreground="{StaticResource DimBrush}" Margin="12,10,12,0"/>
+                <PasswordBox x:Name="PasswordInput"/>
+
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="test connection" Click="Test_Click"/>
+                    <TextBlock x:Name="TestResult" FontSize="15" Foreground="{StaticResource PhoneAccentBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Width="200"/>
+                </StackPanel>
+
+                <TextBlock Text="DOWNLOADS" Style="{StaticResource SectionText}" Margin="12,18,12,0"/>
+                <CheckBox x:Name="Mp3Box">
+                    <StackPanel>
+                        <TextBlock Text="convert to MP3" FontSize="20"/>
+                        <TextBlock Text="FLAC, WEBM and WAV do not play on the phone" FontSize="14" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </CheckBox>
+                <CheckBox x:Name="WifiBox">
+                    <StackPanel>
+                        <TextBlock Text="only on Wi-Fi" FontSize="20"/>
+                        <TextBlock Text="no downloads over mobile data" FontSize="14" Foreground="{StaticResource DimBrush}"/>
+                    </StackPanel>
+                </CheckBox>
+                <CheckBox x:Name="CoverBox">
+                    <StackPanel>
+                        <TextBlock Text="cache album covers" FontSize="20"/>
+                        <TextBlock Text="covers stay on the phone for offline use" FontSize="14" Foreground="{StaticResource DimBrush}"/>
+                    </StackPanel>
+                </CheckBox>
+                <Button x:Name="BitrateButton" HorizontalAlignment="Left" Click="Bitrate_Click"/>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</phone:PhoneApplicationPage>

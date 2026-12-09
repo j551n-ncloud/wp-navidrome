@@ -1,0 +1,9 @@
+Bin/
+bin/
+obj/
+.vs/
+*.suo
+*.user
+.DS_Store
+__pycache__/
+work/

@@ -1,0 +1,141 @@
+<phone:PhoneApplicationPage
+    x:Class="WpNavidrome.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:phone="clr-namespace:Microsoft.Phone.Controls;assembly=Microsoft.Phone"
+    xmlns:shell="clr-namespace:Microsoft.Phone.Shell;assembly=Microsoft.Phone"
+    FontFamily="{StaticResource PhoneFontFamilyNormal}"
+    FontSize="{StaticResource PhoneFontSizeNormal}"
+    Foreground="White"
+    SupportedOrientations="Portrait" Orientation="Portrait"
+    shell:SystemTray.IsVisible="True">
+
+    <phone:PhoneApplicationPage.Resources>
+        <DataTemplate x:Key="CollectionTemplate">
+            <Grid Margin="0,0,0,14" Background="Transparent" Tap="Collection_Tap" Hold="Collection_Hold">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="72"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Rectangle Width="72" Height="72" Fill="{StaticResource PanelBrush}"/>
+                <Image Width="72" Height="72" Stretch="UniformToFill" Source="{Binding Cover}"/>
+                <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" FontSize="24" FontFamily="{StaticResource PhoneFontFamilySemiLight}" TextTrimming="WordEllipsis"/>
+                    <TextBlock Text="{Binding Sub}" FontSize="15" Foreground="{StaticResource DimBrush}"/>
+                    <TextBlock Text="{Binding Status}" FontSize="15" Foreground="{StaticResource PhoneAccentBrush}" Visibility="{Binding StatusVisibility}"/>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="TrackTemplate">
+            <Grid Height="60" Background="Transparent" Tap="Track_Tap">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="64"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Title}" FontSize="20" FontFamily="{StaticResource PhoneFontFamilySemiLight}" TextTrimming="WordEllipsis"/>
+                    <TextBlock Text="{Binding Sub}" FontSize="14" Foreground="{StaticResource DimBrush}" TextTrimming="WordEllipsis" Visibility="{Binding SubVisibility}"/>
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding Length}" FontSize="14" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center" Margin="8,0"/>
+                <Grid Grid.Column="2">
+                    <Button Style="{StaticResource RoundButton}" Width="44" Height="44" HorizontalAlignment="Right" Click="TrackDelete_Click" Visibility="{Binding DeleteVisibility}">
+                        <Image Source="/Assets/Icons/delete.png" Width="44" Height="44"/>
+                    </Button>
+                    <TextBlock Text="{Binding StateText}" FontSize="14" Foreground="{StaticResource PhoneAccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="{Binding TextVisibility}"/>
+                    <Button Style="{StaticResource RoundButton}" Width="44" Height="44" HorizontalAlignment="Right" Click="TrackDownload_Click" Visibility="{Binding ButtonVisibility}">
+                        <Image Source="/Assets/Icons/download.png" Width="44" Height="44"/>
+                    </Button>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+    </phone:PhoneApplicationPage.Resources>
+
+    <Grid x:Name="LayoutRoot" Background="Black">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <phone:Pivot x:Name="MainPivot" Title="NAVIDROME" Foreground="White" SelectionChanged="MainPivot_SelectionChanged">
+            <phone:PivotItem Header="playlists">
+                <Grid>
+                    <phone:LongListSelector x:Name="PlaylistList" ItemTemplate="{StaticResource CollectionTemplate}"/>
+                    <TextBlock x:Name="PlaylistMessage" FontSize="20" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap" VerticalAlignment="Top"/>
+                </Grid>
+            </phone:PivotItem>
+
+            <phone:PivotItem Header="search">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBox x:Name="SearchBox" Margin="-12,0" InputScope="Search" KeyUp="SearchBox_KeyUp"/>
+                    <ScrollViewer Grid.Row="1">
+                        <StackPanel>
+                            <TextBlock x:Name="SearchMessage" FontSize="20" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap" Text="type and press enter"/>
+                            <TextBlock x:Name="ArtistsHeader" Text="ARTISTS" Style="{StaticResource SectionText}" Visibility="Collapsed"/>
+                            <ItemsControl x:Name="ArtistList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" FontSize="24" FontFamily="{StaticResource PhoneFontFamilySemiLight}" Margin="0,6" Tap="Artist_Tap"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="AlbumsHeader" Text="ALBUMS" Style="{StaticResource SectionText}" Visibility="Collapsed"/>
+                            <ItemsControl x:Name="AlbumList" ItemTemplate="{StaticResource CollectionTemplate}"/>
+                            <TextBlock x:Name="SongsHeader" Text="SONGS" Style="{StaticResource SectionText}" Visibility="Collapsed"/>
+                            <ItemsControl x:Name="SongList" ItemTemplate="{StaticResource TrackTemplate}"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </phone:PivotItem>
+
+            <phone:PivotItem Header="offline">
+                <ScrollViewer>
+                    <StackPanel>
+                        <TextBlock x:Name="StorageText" FontSize="48" FontFamily="{StaticResource PhoneFontFamilySemiLight}"/>
+                        <TextBlock x:Name="StorageSub" FontSize="15" Foreground="{StaticResource DimBrush}"/>
+                        <CheckBox x:Name="OfflineModeBox" Margin="-12,8,0,0" Checked="OfflineMode_Changed" Unchecked="OfflineMode_Changed">
+                            <StackPanel>
+                                <TextBlock Text="offline mode" FontSize="20"/>
+                                <TextBlock Text="show and play only downloaded music" FontSize="14" Foreground="{StaticResource DimBrush}"/>
+                            </StackPanel>
+                        </CheckBox>
+                        <TextBlock Text="BY PLAYLIST" Style="{StaticResource SectionText}"/>
+                        <ItemsControl x:Name="OfflineGroups" ItemTemplate="{StaticResource CollectionTemplate}"/>
+                        <TextBlock Text="RECENTLY ADDED" Style="{StaticResource SectionText}"/>
+                        <ItemsControl x:Name="OfflineSongs" ItemTemplate="{StaticResource TrackTemplate}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </phone:PivotItem>
+        </phone:Pivot>
+
+        <Grid x:Name="NowPlayingBar" Grid.Row="1" Height="64" Background="{StaticResource PanelBrush}" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Background="Transparent" Margin="24,0,8,0" VerticalAlignment="Center" Tap="NowPlaying_Tap">
+                <TextBlock x:Name="NowTitle" FontSize="17" TextTrimming="WordEllipsis"/>
+                <TextBlock x:Name="NowArtist" FontSize="13" Foreground="{StaticResource DimBrush}" TextTrimming="WordEllipsis"/>
+            </StackPanel>
+            <Button Grid.Column="1" Style="{StaticResource RoundButton}" Width="48" Height="48" Click="PlayPause_Click">
+                <Image x:Name="PlayPauseIcon" Source="/Assets/Icons/pause.png" Width="48" Height="48"/>
+            </Button>
+            <Button Grid.Column="2" Style="{StaticResource RoundButton}" Width="48" Height="48" Margin="8,0,12,0" Click="Next_Click">
+                <Image Source="/Assets/Icons/next.png" Width="48" Height="48"/>
+            </Button>
+        </Grid>
+    </Grid>
+
+    <phone:PhoneApplicationPage.ApplicationBar>
+        <shell:ApplicationBar BackgroundColor="#FF2B2B2B" ForegroundColor="White">
+            <shell:ApplicationBarIconButton IconUri="/Assets/Icons/refresh.png" Text="refresh" Click="Refresh_Click"/>
+            <shell:ApplicationBarIconButton IconUri="/Assets/Icons/settings.png" Text="settings" Click="Settings_Click"/>
+        </shell:ApplicationBar>
+    </phone:PhoneApplicationPage.ApplicationBar>
+</phone:PhoneApplicationPage>

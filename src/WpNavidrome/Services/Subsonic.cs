@@ -1,0 +1,334 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Xml.Linq;
+using AudioPlaybackAgent;
+
+namespace WpNavidrome
+{
+    public class SubsonicException : Exception
+    {
+        public SubsonicException(string message) : base(message) { }
+    }
+
+    // A playlist, an album or an artist, as shown in lists.
+    public class Collection
+    {
+        public string Kind;      // "playlist", "album" or "artist"
+        public string Id;
+        public string Name;
+        public string Artist;
+        public string CoverId;
+        public int SongCount;
+    }
+
+    public class SearchResult
+    {
+        public List<Collection> Artists = new List<Collection>();
+        public List<Collection> Albums = new List<Collection>();
+        public List<Track> Songs = new List<Track>();
+    }
+
+    // Client for the Subsonic API that Navidrome implements. Answers are XML
+    // (the default format), parsed with LINQ to XML, so no extra libraries.
+    // Every successful answer is cached, so lists still open without network.
+    // One line of lyrics. StartMs is -1 when the lyrics are not synced.
+    public class LyricLine
+    {
+        public int StartMs { get; set; }
+        public string Text { get; set; }
+    }
+
+    public static class Subsonic
+    {
+        const string ApiVersion = "1.16.1";
+        const string ClientName = "wpnavidrome";
+        static readonly XNamespace Ns = "http://subsonic.org/restapi";
+        static readonly Random Rng = new Random();
+
+        static string Escape(string s)
+        {
+            return Uri.EscapeDataString(s ?? "");
+        }
+
+        // Token auth: t = md5(password + salt), a new salt per request. The
+        // salt also keeps Windows Phone from serving GET answers from its cache.
+        static string Auth()
+        {
+            string salt;
+            lock (Rng) salt = Rng.Next().ToString("x8") + Rng.Next().ToString("x8");
+            var token = Md5.HexOf(AppSettings.Password + salt);
+            return "u=" + Escape(AppSettings.User) + "&t=" + token + "&s=" + salt + "&v=" + ApiVersion + "&c=" + ClientName;
+        }
+
+        public static string Url(string method, params string[] args)
+        {
+            var sb = new StringBuilder(AppSettings.ServerUrl);
+            sb.Append("/rest/").Append(method).Append('?').Append(Auth());
+            for (int i = 0; i + 1 < args.Length; i += 2)
+                sb.Append('&').Append(args[i]).Append('=').Append(Escape(args[i + 1]));
+            return sb.ToString();
+        }
+
+        static string CachePath(string method, string[] args)
+        {
+            return "Cache/" + Md5.HexOf(AppSettings.ServerUrl + "|" + method + "|" + string.Join("|", args)) + ".xml";
+        }
+
+        public static async Task<XElement> CallAsync(string method, params string[] args)
+        {
+            var cache = CachePath(method, args);
+            if (!AppSettings.OfflineMode)
+            {
+                try
+                {
+                    var xml = await Http.GetStringAsync(Url(method, args), 20);
+                    var root = XElement.Parse(xml);
+                    Check(root);
+                    Storage.WriteText(cache, xml);
+                    return root;
+                }
+                catch (SubsonicException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    var cached = Storage.ReadText(cache);
+                    if (cached != null) return XElement.Parse(cached);
+                    throw new SubsonicException("no connection to the server (" + ex.Message + ")");
+                }
+            }
+            var offline = Storage.ReadText(cache);
+            if (offline == null) throw new SubsonicException("not available offline");
+            return XElement.Parse(offline);
+        }
+
+        static void Check(XElement root)
+        {
+            if ((string)root.Attribute("status") == "ok") return;
+            var error = root.Element(Ns + "error");
+            throw new SubsonicException(error != null ? (string)error.Attribute("message") : "the server sent an error");
+        }
+
+        public static async Task PingAsync()
+        {
+            // Never from cache: this is the connection test.
+            var xml = await Http.GetStringAsync(Url("ping"), 15);
+            Check(XElement.Parse(xml));
+        }
+
+        public static async Task<List<Collection>> GetPlaylistsAsync()
+        {
+            var root = await CallAsync("getPlaylists");
+            return root.Descendants(Ns + "playlist").Select(e => new Collection
+            {
+                Kind = "playlist",
+                Id = (string)e.Attribute("id"),
+                Name = (string)e.Attribute("name") ?? "",
+                CoverId = (string)e.Attribute("coverArt"),
+                SongCount = (int?)e.Attribute("songCount") ?? 0
+            }).ToList();
+        }
+
+        public static async Task<List<Track>> GetSongsAsync(string kind, string id, string name)
+        {
+            if (kind == "playlist")
+            {
+                var root = await CallAsync("getPlaylist", "id", id);
+                return root.Descendants(Ns + "entry").Select(e => ToTrack(e, name)).ToList();
+            }
+            var album = await CallAsync("getAlbum", "id", id);
+            return album.Descendants(Ns + "song").Select(e => ToTrack(e, name)).ToList();
+        }
+
+        public static async Task<List<Collection>> GetArtistAlbumsAsync(string artistId)
+        {
+            var root = await CallAsync("getArtist", "id", artistId);
+            return root.Descendants(Ns + "album").Select(ToAlbum).ToList();
+        }
+
+        public static async Task<SearchResult> SearchAsync(string query)
+        {
+            var root = await CallAsync("search3", "query", query, "artistCount", "5", "albumCount", "5", "songCount", "30");
+            var result = new SearchResult();
+            result.Artists = root.Descendants(Ns + "artist").Select(e => new Collection
+            {
+                Kind = "artist",
+                Id = (string)e.Attribute("id"),
+                Name = (string)e.Attribute("name") ?? "",
+                SongCount = (int?)e.Attribute("albumCount") ?? 0
+            }).ToList();
+            result.Albums = root.Descendants(Ns + "album").Select(ToAlbum).ToList();
+            result.Songs = root.Descendants(Ns + "song").Select(e => ToTrack(e, "search")).ToList();
+            return result;
+        }
+
+        // Plain lyrics from the server, or null if it has none for this song.
+        // Lyrics as lines. Synced lyrics (from a .lrc file or tag) have a start
+        // time per line; plain lyrics come back with StartMs = -1. Tries the
+        // OpenSubsonic getLyricsBySongId first (Navidrome 0.53+), then the old
+        // getLyrics by artist and title. Returns null if there are none.
+        public static async Task<List<LyricLine>> GetLyricLinesAsync(string songId, string artist, string title)
+        {
+            if (!string.IsNullOrEmpty(songId))
+            {
+                try
+                {
+                    var root = await CallAsync("getLyricsBySongId", "id", songId);
+                    var sets = root.Descendants(Ns + "structuredLyrics").ToList();
+                    var set = sets.FirstOrDefault(s => (string)s.Attribute("synced") == "true") ?? sets.FirstOrDefault();
+                    if (set != null)
+                    {
+                        bool synced = (string)set.Attribute("synced") == "true";
+                        // LRC offset: positive shows the lines earlier.
+                        int offset = (int?)set.Attribute("offset") ?? 0;
+                        if (synced)
+                        {
+                            var lines = set.Elements(Ns + "line").Select(l => new LyricLine
+                            {
+                                StartMs = l.Attribute("start") != null ? Math.Max(0, (int)l.Attribute("start") - offset) : -1,
+                                Text = CleanLyric(l.Value)
+                            }).OrderBy(l => l.StartMs).ToList();
+                            if (lines.Any(l => l.Text.Length > 0)) return lines;
+                        }
+                        // Marked unsynced, but the text may still be raw LRC.
+                        var raw = string.Join("\n", set.Elements(Ns + "line").Select(l => l.Value));
+                        var parsed = ParseLyricsText(raw);
+                        if (parsed != null) return parsed;
+                    }
+                }
+                catch (Exception)
+                {
+                    // Server without OpenSubsonic lyrics: fall back below.
+                }
+            }
+            var text = await GetLyricsAsync(artist, title);
+            return text == null ? null : ParseLyricsText(text);
+        }
+
+        // [mm:ss.xx] line times; also catches several times on one line.
+        static readonly Regex LrcTime = new Regex(@"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]");
+        static readonly Regex LrcOffset = new Regex(@"^\s*\[offset:\s*([+-]?\d+)\s*\]", RegexOptions.IgnoreCase);
+        // Enhanced LRC word times <mm:ss.xx> and leftover [ar:]-style tags.
+        static readonly Regex WordTime = new Regex(@"<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>");
+        static readonly Regex Spaces = new Regex(@"\s{2,}");
+
+        static string CleanLyric(string s)
+        {
+            return Spaces.Replace(WordTime.Replace(s ?? "", " "), " ").Trim();
+        }
+
+        // Plain or LRC text into lines. LRC lines get their start time, so the
+        // player can follow them even when the server sent them as plain text.
+        static List<LyricLine> ParseLyricsText(string text)
+        {
+            var rawLines = text.Replace("\r", "").Split('\n');
+            int offset = 0;
+            var timed = new List<LyricLine>();
+            foreach (var raw in rawLines)
+            {
+                var o = LrcOffset.Match(raw);
+                if (o.Success) { int.TryParse(o.Groups[1].Value, out offset); continue; }
+                var times = LrcTime.Matches(raw);
+                if (times.Count == 0) continue;
+                var words = CleanLyric(LrcTime.Replace(raw, ""));
+                foreach (Match m in times)
+                {
+                    int min = int.Parse(m.Groups[1].Value), sec = int.Parse(m.Groups[2].Value), ms = 0;
+                    var frac = m.Groups[3].Value;
+                    if (frac.Length > 0) ms = int.Parse(frac) * (frac.Length == 1 ? 100 : frac.Length == 2 ? 10 : 1);
+                    timed.Add(new LyricLine { StartMs = Math.Max(0, (min * 60 + sec) * 1000 + ms - offset), Text = words });
+                }
+            }
+            if (timed.Count > 0) return timed.OrderBy(l => l.StartMs).ToList();
+
+            var plain = rawLines
+                .Where(s => !(s.TrimStart().StartsWith("[") && s.TrimEnd().EndsWith("]"))) // [ar:..] tags
+                .Select(s => new LyricLine { StartMs = -1, Text = CleanLyric(s) })
+                .ToList();
+            return plain.Any(l => l.Text.Length > 0) ? plain : null;
+        }
+
+        public static async Task<string> GetLyricsAsync(string artist, string title)
+        {
+            var root = await CallAsync("getLyrics", "artist", artist ?? "", "title", title ?? "");
+            var lyrics = root.Descendants(Ns + "lyrics").FirstOrDefault();
+            var text = lyrics != null ? lyrics.Value.Trim() : "";
+            return text.Length > 0 ? text : null;
+        }
+
+        static Collection ToAlbum(XElement e)
+        {
+            return new Collection
+            {
+                Kind = "album",
+                Id = (string)e.Attribute("id"),
+                Name = (string)e.Attribute("name") ?? (string)e.Attribute("title") ?? "",
+                Artist = (string)e.Attribute("artist") ?? "",
+                CoverId = (string)e.Attribute("coverArt"),
+                SongCount = (int?)e.Attribute("songCount") ?? 0
+            };
+        }
+
+        static Track ToTrack(XElement e, string source)
+        {
+            var t = new Track
+            {
+                Id = (string)e.Attribute("id"),
+                Title = (string)e.Attribute("title") ?? "",
+                Artist = (string)e.Attribute("artist") ?? "",
+                Album = (string)e.Attribute("album") ?? "",
+                CoverId = (string)e.Attribute("coverArt"),
+                Suffix = ((string)e.Attribute("suffix") ?? "").ToLowerInvariant(),
+                Duration = (int?)e.Attribute("duration") ?? 0,
+                Size = (long?)e.Attribute("size") ?? 0,
+                Source = source
+            };
+            t.StreamUrl = StreamUrl(t);
+            return t;
+        }
+
+        // Formats the phone plays natively.
+        public static bool IsPlayable(string suffix)
+        {
+            return suffix == "mp3" || suffix == "m4a" || suffix == "aac" || suffix == "wma";
+        }
+
+        static string[] Mp3Args(string id)
+        {
+            return new[] { "id", id, "format", "mp3", "maxBitRate", AppSettings.MaxBitRate.ToString(), "estimateContentLength", "true" };
+        }
+
+        public static string StreamUrl(Track t)
+        {
+            // Formats the phone plays natively stream untouched at 320, or as
+            // MP3 at the chosen cap below that. Never send maxBitRate without
+            // format: Navidrome then transcodes to its default, Opus, which the
+            // phone cannot decode, so playback stays silent.
+            if (IsPlayable(t.Suffix))
+                return AppSettings.MaxBitRate < 320 ? Url("stream", Mp3Args(t.Id)) : Url("stream", "id", t.Id);
+            return AppSettings.ConvertToMp3 ? Url("stream", Mp3Args(t.Id)) : null;
+        }
+
+        // Returns null if the song cannot play on the phone and conversion is off.
+        public static string DownloadUrl(Track t, out string extension)
+        {
+            if (IsPlayable(t.Suffix))
+            {
+                extension = t.Suffix;
+                return Url("download", "id", t.Id);
+            }
+            extension = "mp3";
+            return AppSettings.ConvertToMp3 ? Url("stream", Mp3Args(t.Id)) : null;
+        }
+
+        public static string CoverUrl(string coverId, int size)
+        {
+            return Url("getCoverArt", "id", coverId, "size", size.ToString());
+        }
+    }
+}
