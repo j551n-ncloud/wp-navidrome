@@ -2,7 +2,7 @@
 
 WpNavidrome is a Navidrome client for Windows Phone 8 and 8.1. It shows your playlists, searches your library, plays music in the background and downloads songs for offline use.
 
-<p align="center"><img src="docs/player.png" width="300" alt="WpNavidrome player screen, rendered: Still Got The Blues by Gary Moore, with the seek slider and the up next list"></p>
+<p align="center"><img src="docs/screenshot-player.png" width="300" alt="Screenshot from the Samsung ATIV S: the player streams a song as MP3 at 192 kbps, with the seek slider and the up next list"></p>
 
 ## Terms
 
