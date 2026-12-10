@@ -11,7 +11,7 @@
     shell:SystemTray.IsVisible="True">
 
     <phone:PhoneApplicationPage.Resources>
-        <!-- Thin seek bar with a round knob, like the phone's own music player.
+        <!-- Thin seek bar with a small ring knob, like Groove Music on Windows 10 Mobile.
              The part names are the ones the phone's Slider looks for. -->
         <Style x:Key="ThinSlider" TargetType="Slider">
             <Setter Property="Template">
@@ -19,13 +19,13 @@
                     <ControlTemplate TargetType="Slider">
                         <Grid Background="Transparent">
                             <Grid x:Name="HorizontalTemplate" Height="48">
-                                <Rectangle x:Name="HorizontalTrack" Height="4" Fill="#FF4D4D4D" IsHitTestVisible="False" VerticalAlignment="Center"/>
-                                <Rectangle x:Name="HorizontalFill" Height="4" Fill="White" IsHitTestVisible="False" VerticalAlignment="Center">
+                                <Rectangle x:Name="HorizontalTrack" Height="2" Fill="#59FFFFFF" IsHitTestVisible="False" VerticalAlignment="Center"/>
+                                <Rectangle x:Name="HorizontalFill" Height="2" Fill="White" IsHitTestVisible="False" VerticalAlignment="Center">
                                     <Rectangle.Clip>
-                                        <RectangleGeometry Rect="0,0,6,4"/>
+                                        <RectangleGeometry Rect="0,0,6,2"/>
                                     </Rectangle.Clip>
                                 </Rectangle>
-                                <Rectangle x:Name="HorizontalCenterElement" Width="24" Height="24" RadiusX="12" RadiusY="12" Fill="White" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                <Rectangle x:Name="HorizontalCenterElement" Width="18" Height="18" RadiusX="9" RadiusY="9" Fill="#FFA6A6A6" Stroke="White" StrokeThickness="2" HorizontalAlignment="Left" VerticalAlignment="Center">
                                     <Rectangle.RenderTransform>
                                         <TranslateTransform/>
                                     </Rectangle.RenderTransform>
@@ -95,10 +95,16 @@
             <TextBlock x:Name="TitleText" FontSize="28" FontFamily="{StaticResource PhoneFontFamilySemiLight}" TextTrimming="WordEllipsis" Margin="0,16,0,0"/>
             <TextBlock x:Name="AlbumText" FontSize="17" Foreground="{StaticResource DimBrush}" TextTrimming="WordEllipsis"/>
 
-            <Slider x:Name="PositionSlider" Style="{StaticResource ThinSlider}" Minimum="0" Maximum="1" Margin="0,4,0,-6" ValueChanged="PositionSlider_ValueChanged"/>
-            <Grid Margin="0,0,0,0">
-                <TextBlock x:Name="PositionText" FontSize="14" Foreground="{StaticResource DimBrush}" HorizontalAlignment="Left"/>
-                <TextBlock x:Name="DurationText" FontSize="14" Foreground="{StaticResource DimBrush}" HorizontalAlignment="Right"/>
+            <!-- Elapsed time, seek bar, total time in one row. -->
+            <Grid Margin="0,4,0,-6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="PositionText" Grid.Column="0" FontSize="13" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center" MinWidth="34"/>
+                <Slider x:Name="PositionSlider" Grid.Column="1" Style="{StaticResource ThinSlider}" Minimum="0" Maximum="1" Margin="8,0" ValueChanged="PositionSlider_ValueChanged"/>
+                <TextBlock x:Name="DurationText" Grid.Column="2" FontSize="13" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center" MinWidth="34" TextAlignment="Right"/>
             </Grid>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
