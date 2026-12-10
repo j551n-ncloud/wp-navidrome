@@ -111,6 +111,7 @@ namespace WpNavidrome
                 catch (Exception ex)
                 {
                     var cached = Storage.ReadText(cache);
+                    DebugLog.Write("api " + method + " failed: " + ex.Message + (cached != null ? ", cache used" : ""));
                     if (cached != null) return XElement.Parse(cached);
                     throw new SubsonicException("no connection to the server (" + ex.Message + ")");
                 }
@@ -205,6 +206,17 @@ namespace WpNavidrome
         public static List<Collection> CachedAllAlbums()
         {
             return CachedPages("getAlbumList2", AlbumPage, "album", ToAlbum);
+        }
+
+        // When the cached lists were last loaded from the server.
+        public static DateTime AlbumsCachedAt()
+        {
+            return Storage.LastWrite(CachePath("getAlbumList2", AlbumPage(0)));
+        }
+
+        public static DateTime SongsCachedAt()
+        {
+            return Storage.LastWrite(CachePath("search3", SongPage(0)));
         }
 
         public static List<Track> CachedAllSongs()

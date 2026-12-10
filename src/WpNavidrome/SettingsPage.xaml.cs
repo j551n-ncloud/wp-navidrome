@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Navigation;
 using Microsoft.Phone.Controls;
@@ -28,6 +30,31 @@ namespace WpNavidrome
             ShowCopyCount();
             bitrate = AppSettings.MaxBitRate;
             ShowBitrate();
+            ShowCacheSize();
+        }
+
+        // Cache = the server answers in Cache/ and the covers in Covers/.
+        async void ShowCacheSize()
+        {
+            CacheText.Text = "counting...";
+            var sizes = await Task.Run(() => new[] { Storage.FolderBytes("Cache"), Storage.FolderBytes("Covers") });
+            CacheText.Text = "cache " + Storage.FormatBytes(sizes[0] + sizes[1]) + " (lists " + Storage.FormatBytes(sizes[0])
+                + ", covers " + Storage.FormatBytes(sizes[1]) + ")";
+        }
+
+        async void ClearCache_Click(object sender, RoutedEventArgs e)
+        {
+            var answer = MessageBox.Show("Delete the saved lists and album covers? Covers of downloaded songs stay. The lists load again from the server.",
+                "clear cache", MessageBoxButton.OKCancel);
+            if (answer != MessageBoxResult.OK) return;
+            ClearCacheButton.IsEnabled = false;
+            CacheText.Text = "clearing...";
+            var keep = new System.Collections.Generic.HashSet<string>(
+                Library.Instance.All().Select(t => AudioPlaybackAgent.PlaylistStore.CoverPath(t.CoverId)).Where(p => p != null));
+            long freed = await Task.Run(() => Storage.ClearFolder("Cache", null) + Storage.ClearFolder("Covers", keep));
+            DebugLog.Write("settings: cache cleared, " + Storage.FormatBytes(freed) + " freed");
+            ClearCacheButton.IsEnabled = true;
+            ShowCacheSize();
         }
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)

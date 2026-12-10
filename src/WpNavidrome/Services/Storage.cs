@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.IsolatedStorage;
 using System.Text;
@@ -54,6 +55,20 @@ namespace WpNavidrome
             }
         }
 
+        // Last write time of a file, or DateTime.MinValue if it does not exist.
+        public static DateTime LastWrite(string path)
+        {
+            try
+            {
+                using (var store = IsolatedStorageFile.GetUserStoreForApplication())
+                    return store.FileExists(path) ? store.GetLastWriteTime(path).LocalDateTime : DateTime.MinValue;
+            }
+            catch (Exception)
+            {
+                return DateTime.MinValue;
+            }
+        }
+
         public static bool Exists(string path)
         {
             using (var store = IsolatedStorageFile.GetUserStoreForApplication())
@@ -79,7 +94,59 @@ namespace WpNavidrome
         public static string FormatBytes(long bytes)
         {
             if (bytes >= 1024L * 1024 * 1024) return (bytes / (1024.0 * 1024 * 1024)).ToString("0.0") + " GB";
-            return (bytes / (1024 * 1024)) + " MB";
+            if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)) + " MB";
+            return (bytes / 1024) + " KB";
+        }
+
+        // Size of the files in a folder (not its subfolders).
+        public static long FolderBytes(string folder)
+        {
+            long total = 0;
+            try
+            {
+                using (var store = IsolatedStorageFile.GetUserStoreForApplication())
+                {
+                    if (!store.DirectoryExists(folder)) return 0;
+                    foreach (var name in store.GetFileNames(folder + "/*"))
+                        using (var f = store.OpenFile(folder + "/" + name, FileMode.Open, FileAccess.Read))
+                            total += f.Length;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return total;
+        }
+
+        // Deletes the files in a folder, except the paths in keep. Returns the bytes freed.
+        public static long ClearFolder(string folder, ICollection<string> keep)
+        {
+            long freed = 0;
+            try
+            {
+                using (var store = IsolatedStorageFile.GetUserStoreForApplication())
+                {
+                    if (!store.DirectoryExists(folder)) return 0;
+                    foreach (var name in store.GetFileNames(folder + "/*"))
+                    {
+                        var path = folder + "/" + name;
+                        if (keep != null && keep.Contains(path)) continue;
+                        try
+                        {
+                            using (var f = store.OpenFile(path, FileMode.Open, FileAccess.Read)) freed += f.Length;
+                            store.DeleteFile(path);
+                        }
+                        catch (Exception)
+                        {
+                            // A file in use (a cover on screen) stays.
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return freed;
         }
     }
 }

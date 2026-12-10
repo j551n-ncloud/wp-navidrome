@@ -21,6 +21,7 @@ namespace WpNavidrome
         // Songs queued when a song of the full list starts: the list has
         // thousands, and the agent reads the whole queue on every song change.
         const int QueueWindow = 200;
+        static readonly TimeSpan ServerCheckInterval = TimeSpan.FromHours(6);
 
         readonly ObservableCollection<CollectionItem> playlists = new ObservableCollection<CollectionItem>();
         List<Track> searchTracks = new List<Track>();
@@ -141,7 +142,7 @@ namespace WpNavidrome
         // pivot opens; covers load only for tiles that come on screen.
         // Albums and songs show the list of the last visit at once from the
         // cache, then load the server list and show it only if it changed.
-        async void LoadAlbumsAsync()
+        async void LoadAlbumsAsync(bool force = false)
         {
             if (albumsLoading) return;
             albumsLoading = true;
@@ -151,6 +152,15 @@ namespace WpNavidrome
             {
                 ShowAlbums(cached);
                 DebugLog.Write("albums: " + cached.Count + " from cache in " + (DebugLog.Now - t0) + " ms");
+                // The full list is megabytes: check the server at most every few hours,
+                // or when the refresh button asks for it.
+                var age = DateTime.Now - Subsonic.AlbumsCachedAt();
+                if (!force && age < ServerCheckInterval)
+                {
+                    DebugLog.Write("albums: cache is " + (int)age.TotalMinutes + " min old, no server check");
+                    albumsLoading = false;
+                    return;
+                }
             }
             else
             {
@@ -204,7 +214,7 @@ namespace WpNavidrome
         }
 
         // All songs, A to Z by title.
-        async void LoadSongsAsync()
+        async void LoadSongsAsync(bool force = false)
         {
             if (songsLoading) return;
             songsLoading = true;
@@ -214,6 +224,15 @@ namespace WpNavidrome
             {
                 ShowSongs(cached);
                 DebugLog.Write("songs: " + cached.Count + " from cache in " + (DebugLog.Now - t0) + " ms");
+                // The full list is megabytes: check the server at most every few hours,
+                // or when the refresh button asks for it.
+                var age = DateTime.Now - Subsonic.SongsCachedAt();
+                if (!force && age < ServerCheckInterval)
+                {
+                    DebugLog.Write("songs: cache is " + (int)age.TotalMinutes + " min old, no server check");
+                    songsLoading = false;
+                    return;
+                }
             }
             else
             {
@@ -478,8 +497,8 @@ namespace WpNavidrome
 
         async void Refresh_Click(object sender, EventArgs e)
         {
-            if (MainPivot.SelectedIndex == AlbumsPivot) LoadAlbumsAsync();
-            else if (MainPivot.SelectedIndex == SongsPivot) LoadSongsAsync();
+            if (MainPivot.SelectedIndex == AlbumsPivot) LoadAlbumsAsync(true);
+            else if (MainPivot.SelectedIndex == SongsPivot) LoadSongsAsync(true);
             else await LoadPlaylistsAsync();
         }
 
