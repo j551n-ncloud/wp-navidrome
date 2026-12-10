@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Navigation;
@@ -52,7 +53,22 @@ namespace WpNavidrome
             RootFrame = new PhoneApplicationFrame();
             RootFrame.Navigated += CompleteInitializePhoneApplication;
             RootFrame.NavigationFailed += RootFrame_NavigationFailed;
+            // After the first download the app also runs under the lock screen
+            // (idle detection stays off until restart). Pages stop their timers
+            // while the frame is obscured, so the locked app uses no CPU.
+            RootFrame.Obscured += (s, e) => SetObscured(true);
+            RootFrame.Unobscured += (s, e) => SetObscured(false);
             phoneApplicationInitialized = true;
+        }
+
+        public static bool Obscured { get; private set; }
+        public static event EventHandler ObscuredChanged;
+
+        static void SetObscured(bool obscured)
+        {
+            Obscured = obscured;
+            var handler = ObscuredChanged;
+            if (handler != null) handler(null, EventArgs.Empty);
         }
 
         void CompleteInitializePhoneApplication(object sender, NavigationEventArgs e)

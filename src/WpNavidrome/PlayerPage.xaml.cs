@@ -52,16 +52,38 @@ namespace WpNavidrome
         {
             base.OnNavigatedTo(e);
             BackgroundAudioPlayer.Instance.PlayStateChanged += OnPlayStateChanged;
+            App.ObscuredChanged += OnObscuredChanged;
             shownTrackId = null;
             UpdateModeButtons();
             UpdateTrack();
+            if (!App.Obscured) timer.Start();
+        }
+
+        // Lock screen, call or toast over the page: stop the position and lyrics
+        // timers; start them again when the page shows.
+        void OnObscuredChanged(object sender, EventArgs e)
+        {
+            if (App.Obscured)
+            {
+                timer.Stop();
+                lyricsTimer.Stop();
+                return;
+            }
+            UpdatePosition();
             timer.Start();
+            if (LyricsPanel.Visibility == Visibility.Visible && IsSynced())
+            {
+                activeLine = -2;
+                lyricsTimer.Start();
+                UpdateLyrics();
+            }
         }
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
             base.OnNavigatedFrom(e);
             BackgroundAudioPlayer.Instance.PlayStateChanged -= OnPlayStateChanged;
+            App.ObscuredChanged -= OnObscuredChanged;
             timer.Stop();
             seekTimer.Stop();
             lyricsTimer.Stop();

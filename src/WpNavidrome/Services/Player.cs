@@ -45,6 +45,8 @@ namespace WpNavidrome
                 return false;
             }
 
+            foreach (var t in list)
+                if (t.StreamUrl == null) t.StreamUrl = Subsonic.StreamUrl(t);
             PlaylistStore.Save(list, start, order);
             var audio = PlaylistStore.Current() ?? PlaylistStore.Move(1);
             if (audio == null)

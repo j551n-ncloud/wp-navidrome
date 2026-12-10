@@ -175,8 +175,9 @@ namespace WpNavidrome
             try
             {
                 var songs = await Subsonic.GetAllSongsAsync();
-                var groups = Group<TrackItem>.ByLetter(
-                    songs.Select(t => new TrackItem(t, "", t.Artist)), i => i.Title);
+                // Sort and group the thousands of songs on a worker thread.
+                var groups = await Task.Run(() => Group<TrackItem>.ByLetter(
+                    songs.Select(t => new TrackItem(t, "", t.Artist)), i => i.Title));
                 songItems = groups.SelectMany(g => g).ToList();
                 allSongs = songItems.Select(i => i.Track).ToList();
                 songItemsById = new Dictionary<string, TrackItem>();

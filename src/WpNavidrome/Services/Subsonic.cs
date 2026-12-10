@@ -93,7 +93,8 @@ namespace WpNavidrome
             {
                 try
                 {
-                    var xml = await Http.GetStringAsync(Url(method, args), 20);
+                    // Parse and cache on a worker thread, not on the UI thread.
+                    var xml = await Http.GetStringAsync(Url(method, args), 20).ConfigureAwait(false);
                     var root = XElement.Parse(xml);
                     Check(root);
                     Storage.WriteText(cache, xml);
@@ -178,7 +179,7 @@ namespace WpNavidrome
             for (int offset = 0; ; offset += PageSize)
             {
                 var root = await CallAsync("search3", "query", "\"\"", "artistCount", "0", "albumCount", "0",
-                    "songCount", PageSize.ToString(), "songOffset", offset.ToString());
+                    "songCount", PageSize.ToString(), "songOffset", offset.ToString()).ConfigureAwait(false);
                 var page = root.Descendants(Ns + "song").Select(e => ToTrack(e, "all songs")).ToList();
                 all.AddRange(page);
                 if (page.Count < PageSize) return all;
@@ -388,7 +389,9 @@ namespace WpNavidrome
                 Size = (long?)e.Attribute("size") ?? 0,
                 Source = source
             };
-            t.StreamUrl = StreamUrl(t);
+            // No StreamUrl here: signing a URL costs an MD5 of the password, and
+            // the full song list has thousands of songs. Player.PlayList adds the
+            // URL for the songs that go into the queue.
             return t;
         }
 
