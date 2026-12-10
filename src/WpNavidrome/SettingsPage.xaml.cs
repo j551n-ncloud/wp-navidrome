@@ -52,7 +52,6 @@ namespace WpNavidrome
             var keep = new System.Collections.Generic.HashSet<string>(
                 Library.Instance.All().Select(t => AudioPlaybackAgent.PlaylistStore.CoverPath(t.CoverId)).Where(p => p != null));
             long freed = await Task.Run(() => Storage.ClearFolder("Cache", null) + Storage.ClearFolder("Covers", keep));
-            DebugLog.Write("settings: cache cleared, " + Storage.FormatBytes(freed) + " freed");
             ClearCacheButton.IsEnabled = true;
             ShowCacheSize();
         }

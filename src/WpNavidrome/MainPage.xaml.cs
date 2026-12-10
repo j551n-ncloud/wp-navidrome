@@ -77,9 +77,7 @@ namespace WpNavidrome
             PlaylistMessage.Visibility = Visibility.Visible;
             try
             {
-                long t0 = DebugLog.Now;
                 var lists = await Subsonic.GetPlaylistsAsync();
-                DebugLog.Write("playlists: " + lists.Count + " fetched in " + (DebugLog.Now - t0) + " ms");
                 playlists.Clear();
                 foreach (var c in lists.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
                 {
@@ -131,7 +129,6 @@ namespace WpNavidrome
 
         void MainPivot_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {
-            DebugLog.Write("main: pivot " + MainPivot.SelectedIndex);
             if (MainPivot.SelectedIndex == OfflinePivot && offlineDirty) RefreshOffline();
             if (!AppSettings.IsConfigured) return;
             if (MainPivot.SelectedIndex == AlbumsPivot && !albumsLoaded) LoadAlbumsAsync();
@@ -146,18 +143,15 @@ namespace WpNavidrome
         {
             if (albumsLoading) return;
             albumsLoading = true;
-            long t0 = DebugLog.Now;
             var cached = AppSettings.OfflineMode ? null : Subsonic.CachedAllAlbums();
             if (cached != null)
             {
                 ShowAlbums(cached);
-                DebugLog.Write("albums: " + cached.Count + " from cache in " + (DebugLog.Now - t0) + " ms");
                 // The full list is megabytes: check the server at most every few hours,
                 // or when the refresh button asks for it.
                 var age = DateTime.Now - Subsonic.AlbumsCachedAt();
                 if (!force && age < ServerCheckInterval)
                 {
-                    DebugLog.Write("albums: cache is " + (int)age.TotalMinutes + " min old, no server check");
                     albumsLoading = false;
                     return;
                 }
@@ -169,23 +163,12 @@ namespace WpNavidrome
             }
             try
             {
-                t0 = DebugLog.Now;
                 var albums = await Subsonic.GetAllAlbumsAsync();
-                long t1 = DebugLog.Now;
-                if (cached != null && Same(cached, albums, a => a.Id + "|" + a.Name + "|" + a.Artist + "|" + a.CoverId))
-                {
-                    DebugLog.Write("albums: server unchanged, checked in " + (t1 - t0) + " ms");
-                }
-                else
-                {
-                    ShowAlbums(albums);
-                    DebugLog.Write("albums: " + albums.Count + " from server in " + (t1 - t0) + " ms, shown in " + (DebugLog.Now - t1) + " ms");
-                }
+                if (cached == null || !Same(cached, albums, a => a.Id + "|" + a.Name + "|" + a.Artist + "|" + a.CoverId)) ShowAlbums(albums);
             }
             catch (Exception ex)
             {
                 if (cached == null) AlbumMessage.Text = ex.Message;
-                DebugLog.Write("albums: " + ex.Message);
             }
             albumsLoading = false;
         }
@@ -218,18 +201,15 @@ namespace WpNavidrome
         {
             if (songsLoading) return;
             songsLoading = true;
-            long t0 = DebugLog.Now;
             var cached = AppSettings.OfflineMode ? null : Subsonic.CachedAllSongs();
             if (cached != null)
             {
                 ShowSongs(cached);
-                DebugLog.Write("songs: " + cached.Count + " from cache in " + (DebugLog.Now - t0) + " ms");
                 // The full list is megabytes: check the server at most every few hours,
                 // or when the refresh button asks for it.
                 var age = DateTime.Now - Subsonic.SongsCachedAt();
                 if (!force && age < ServerCheckInterval)
                 {
-                    DebugLog.Write("songs: cache is " + (int)age.TotalMinutes + " min old, no server check");
                     songsLoading = false;
                     return;
                 }
@@ -241,23 +221,12 @@ namespace WpNavidrome
             }
             try
             {
-                t0 = DebugLog.Now;
                 var songs = await Subsonic.GetAllSongsAsync();
-                long t1 = DebugLog.Now;
-                if (cached != null && Same(cached, songs, t => t.Id + "|" + t.Title + "|" + t.Artist))
-                {
-                    DebugLog.Write("songs: server unchanged, checked in " + (t1 - t0) + " ms");
-                }
-                else
-                {
-                    ShowSongs(songs);
-                    DebugLog.Write("songs: " + songs.Count + " from server in " + (t1 - t0) + " ms, shown in " + (DebugLog.Now - t1) + " ms");
-                }
+                if (cached == null || !Same(cached, songs, t => t.Id + "|" + t.Title + "|" + t.Artist)) ShowSongs(songs);
             }
             catch (Exception ex)
             {
                 if (cached == null) SongMessage.Text = ex.Message;
-                DebugLog.Write("songs: " + ex.Message);
             }
             songsLoading = false;
         }
@@ -287,7 +256,6 @@ namespace WpNavidrome
 
         void RefreshOffline()
         {
-            long t0 = DebugLog.Now;
             offlineDirty = false;
             var all = Library.Instance.All();
             StorageText.Text = Storage.FormatBytes(Library.Instance.TotalBytes());
@@ -308,7 +276,6 @@ namespace WpNavidrome
             offlineTracks = all;
             offlineItems = all.Select(t => new TrackItem(t, "", t.Artist + " · " + t.Album)).ToList();
             OfflineSongs.ItemsSource = offlineItems;
-            DebugLog.Write("offline: " + all.Count + " songs refreshed in " + (DebugLog.Now - t0) + " ms");
         }
 
         void Collection_Tap(object sender, System.Windows.Input.GestureEventArgs e)

@@ -136,10 +136,8 @@ namespace WpNavidrome
                         next = libraryCopies.Dequeue();
                     }
                     await Task.Delay(300).ConfigureAwait(false); // keep the app responsive between copies
-                    long t0 = DebugLog.Now;
                     if (await SystemMusic.SaveAsync(next.Key, next.Value).ConfigureAwait(false))
                         Library.Instance.MarkInSystem(next.Key.Id);
-                    DebugLog.Write("download: library copy of " + next.Key.Title + " in " + (DebugLog.Now - t0) + " ms");
                 }
             }
             finally
@@ -225,7 +223,6 @@ namespace WpNavidrome
             var url = Subsonic.DownloadUrl(t, out extension);
             if (url == null) throw new NotSupportedException("format not supported");
 
-            long t0 = DebugLog.Now;
             var response = await Http.GetAsync(url, false, 30).ConfigureAwait(false);
             if (Http.IsXml(response)) throw new IOException("the server sent an error instead of the file");
 
@@ -269,14 +266,10 @@ namespace WpNavidrome
                 store.MoveFile(temp, target);
             }
 
-            long t1 = DebugLog.Now;
             Library.Instance.Add(t, written);
             if (AppSettings.CacheCovers || AppSettings.SaveToMusicLibrary)
                 await CoverCache.EnsureAsync(t.CoverId).ConfigureAwait(false);
-            long t2 = DebugLog.Now;
             await Subsonic.DownloadLyricsAsync(t).ConfigureAwait(false);
-            DebugLog.Write("download: " + t.Title + ", " + written / 1024 + " KB in " + (t1 - t0) + " ms, cover "
-                + (t2 - t1) + " ms, lyrics " + (DebugLog.Now - t2) + " ms");
             if (AppSettings.SaveToMusicLibrary)
                 lock (libraryCopies) libraryCopies.Enqueue(new KeyValuePair<Track, string>(t, target));
         }
