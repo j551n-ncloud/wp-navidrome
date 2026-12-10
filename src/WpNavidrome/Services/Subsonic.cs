@@ -93,8 +93,7 @@ namespace WpNavidrome
             {
                 try
                 {
-                    // Parse and cache on a worker thread, not on the UI thread.
-                    var xml = await Http.GetStringAsync(Url(method, args), 20).ConfigureAwait(false);
+                    var xml = await Http.GetStringAsync(Url(method, args), 20);
                     var root = XElement.Parse(xml);
                     Check(root);
                     Storage.WriteText(cache, xml);
@@ -179,7 +178,7 @@ namespace WpNavidrome
             for (int offset = 0; ; offset += PageSize)
             {
                 var root = await CallAsync("search3", "query", "\"\"", "artistCount", "0", "albumCount", "0",
-                    "songCount", PageSize.ToString(), "songOffset", offset.ToString()).ConfigureAwait(false);
+                    "songCount", PageSize.ToString(), "songOffset", offset.ToString());
                 var page = root.Descendants(Ns + "song").Select(e => ToTrack(e, "all songs")).ToList();
                 all.AddRange(page);
                 if (page.Count < PageSize) return all;

@@ -16,18 +16,25 @@
 #
 # WP_BUILD_DIR sets the folder on the PC (default C:\build\wp-navidrome).
 # WPDEPLOY_DIR sets the wpdeploy folder (default: wpdeploy next to this repository).
+# WP_MDIL_HOST (Mac mode) precompiles the XAP on that build PC, see tools/macbuild/precompile.py.
 set -eu
 
 if [ "${1:-}" = mac ]; then
   cd "$(dirname "$0")"
   conf=${2:-Debug}
   python3 tools/macbuild/build.py "$conf"
+  xap=src/WpNavidrome/Bin/$conf/WpNavidrome_${conf}_AnyCPU_deploy.xap
+  # Precompile to MDIL on the build PC, or every page loads slowly on the phone.
+  if [ -n "${WP_MDIL_HOST:-}" ]; then
+    xap=$(python3 tools/macbuild/precompile.py "$xap" "$WP_MDIL_HOST")
+    echo "Precompiled $xap"
+  fi
   [ "${3:-}" = nodeploy ] && exit 0
   wpdeploy=${WPDEPLOY_DIR:-$(cd .. && pwd)/wpdeploy}
   python=$wpdeploy/.venv/bin/python
   [ -x "$python" ] || python=python3
   # Always "update": "install" would delete the app data on the phone.
-  exec "$python" "$wpdeploy/wpdeploy.py" update "src/WpNavidrome/Bin/$conf/WpNavidrome_${conf}_AnyCPU_deploy.xap"
+  exec "$python" "$wpdeploy/wpdeploy.py" update "$xap"
 fi
 
 host=${WP_BUILD_HOST:?set WP_BUILD_HOST, for example user@windows-pc}

@@ -108,6 +108,16 @@ The script builds the app with `tools/macbuild/build.py` and updates the app on 
 
 The Mac build does not check the XAML files. A XAML error shows as a crash when the page opens on the phone.
 
+#### Precompile on the build PC (recommended)
+
+Without precompiled code, the phone compiles each method at first use, on every app start. All pages then load slowly. AppDeployCmd on the build PC does this step on its own. The Mac build can let the build PC do only this step:
+
+```sh
+WP_MDIL_HOST=user@windows-pc ./deploy.sh mac Release
+```
+
+The Mac builds the XAP, `tools/macbuild/precompile.py` sends it to the build PC, runs `MDILXAPCompile.exe` there and gets the precompiled XAP back. The Mac then installs it. The build PC needs the Windows Phone 8.1 SDK and the OpenSSH server.
+
 ### From the Mac, with the build PC
 
 1. Make sure that you can connect to the build PC with `ssh`.
@@ -145,3 +155,4 @@ The script copies the project to `C:\build\wp-navidrome`, builds it and installs
 | `build.cmd` | Builds, makes the deployable XAP, and installs on the build PC. |
 | `deploy.sh` | `./deploy.sh mac` builds and installs on the Mac. Without `mac`, it copies the project to the build PC and runs `build.cmd`. |
 | `tools/macbuild/build.py` | Builds the side-loadable XAP on macOS or Linux, without MSBuild. |
+| `tools/macbuild/precompile.py` | Precompiles a XAP to MDIL on the build PC over SSH. |
