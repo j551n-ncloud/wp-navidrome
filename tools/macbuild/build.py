@@ -257,7 +257,9 @@ def main():
     with zipfile.ZipFile(xap, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("AppManifest.xaml", app_manifest)
         for c in app.content:
-            z.write(os.path.join(app.dir, c.replace("\\", "/")), c.replace("/", "\\"))
+            # Forward slashes inside the zip: with backslashes a fresh install on the
+            # phone does not create the Assets folders, and the icons are missing.
+            z.write(os.path.join(app.dir, c.replace("\\", "/")), c.replace("\\", "/"))
         for dll in dep_dlls + [app_dll]:
             z.write(dll, os.path.basename(dll))
         z.writestr("WMAppManifest.xml", wm.encode("utf-8"))

@@ -57,7 +57,7 @@ def main():
         for m in t.getmembers():
             if m.isfile():
                 names.append(m.name[2:] if m.name.startswith("./") else m.name)
-                z.writestr(names[-1].replace("/", "\\"), t.extractfile(m).read())
+                z.writestr(names[-1], t.extractfile(m).read())  # forward slashes, see build.py
     if "MDILFileList.xml" not in names:
         sys.exit("MDILXAPCompile made no MDILFileList.xml, see " + REMOTE + "\\log.txt on " + host)
     print(result)
