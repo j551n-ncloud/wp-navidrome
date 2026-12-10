@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.IsolatedStorage;
 using System.Text;
 using System.Windows;
+using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Threading;
 using Microsoft.Phone.Controls;
@@ -70,9 +71,44 @@ namespace WpNavidrome
             }
         }
 
+        public const string ScreenPath = "Logs/screen.jpg";
+
+        // Saves a picture of the page to Logs/screen.jpg, so the page can be checked
+        // on the Mac ("wpdeploy.py log <xap> Logs/screen.jpg --out screen.jpg").
+        public static void Capture(UIElement page, string why)
+        {
+            if (page == null) return;
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+            timer.Tick += (s, e) =>
+            {
+                timer.Stop();
+                try
+                {
+                    var bitmap = new WriteableBitmap(page, null);
+                    using (var store = IsolatedStorageFile.GetUserStoreForApplication())
+                    {
+                        Storage.EnsureDirectory(store, ScreenPath);
+                        using (var f = store.OpenFile(ScreenPath, FileMode.Create, FileAccess.Write))
+                            bitmap.SaveJpeg(f, bitmap.PixelWidth, bitmap.PixelHeight, 0, 85);
+                    }
+                    Write("screen saved (" + why + ", " + bitmap.PixelWidth + "x" + bitmap.PixelHeight + ")");
+                }
+                catch (Exception ex)
+                {
+                    Write("screen failed: " + ex.Message);
+                }
+            };
+            timer.Start();
+        }
+
         // Logs every page change: start, navigated, first layout, idle.
         public static void WatchNavigation(PhoneApplicationFrame frame)
         {
+            frame.OrientationChanged += (s, e) =>
+            {
+                Write("orientation " + e.Orientation);
+                Capture(frame.Content as UIElement, "orientation " + e.Orientation);
+            };
             long start = 0;
             frame.Navigating += (s, e) =>
             {
@@ -92,6 +128,7 @@ namespace WpNavidrome
                 frame.LayoutUpdated += layout;
                 frame.Dispatcher.BeginInvoke(() => frame.Dispatcher.BeginInvoke(() =>
                     Write("nav " + page + " idle +" + (Now - start) + " ms")));
+                Capture(e.Content as UIElement, "page " + page);
             };
         }
     }
