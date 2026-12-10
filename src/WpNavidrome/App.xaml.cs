@@ -19,15 +19,16 @@ namespace WpNavidrome
 
         public App()
         {
+            DebugLog.Start();
             UnhandledException += Application_UnhandledException;
             InitializeComponent();
             InitializePhoneApplication();
         }
 
-        void Application_Launching(object sender, LaunchingEventArgs e) { }
-        void Application_Activated(object sender, ActivatedEventArgs e) { }
-        void Application_Deactivated(object sender, DeactivatedEventArgs e) { }
-        void Application_Closing(object sender, ClosingEventArgs e) { }
+        void Application_Launching(object sender, LaunchingEventArgs e) { DebugLog.Write("app launching"); }
+        void Application_Activated(object sender, ActivatedEventArgs e) { DebugLog.Write("app activated, preserved=" + e.IsApplicationInstancePreserved); }
+        void Application_Deactivated(object sender, DeactivatedEventArgs e) { DebugLog.Write("app deactivated"); DebugLog.Flush(); }
+        void Application_Closing(object sender, ClosingEventArgs e) { DebugLog.Write("app closing"); DebugLog.Flush(); }
 
         void RootFrame_NavigationFailed(object sender, NavigationFailedEventArgs e)
         {
@@ -42,6 +43,8 @@ namespace WpNavidrome
                 return;
             }
             // Show the error instead of closing the app without a word.
+            DebugLog.Write("unhandled exception: " + e.ExceptionObject);
+            DebugLog.Flush();
             e.Handled = true;
             Deployment.Current.Dispatcher.BeginInvoke(() =>
                 MessageBox.Show(e.ExceptionObject.Message, "something went wrong", MessageBoxButton.OK));
@@ -53,6 +56,7 @@ namespace WpNavidrome
             RootFrame = new PhoneApplicationFrame();
             RootFrame.Navigated += CompleteInitializePhoneApplication;
             RootFrame.NavigationFailed += RootFrame_NavigationFailed;
+            DebugLog.WatchNavigation(RootFrame);
             // After the first download the app also runs under the lock screen
             // (idle detection stays off until restart). Pages stop their timers
             // while the frame is obscured, so the locked app uses no CPU.

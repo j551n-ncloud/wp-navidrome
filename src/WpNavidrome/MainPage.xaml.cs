@@ -76,7 +76,9 @@ namespace WpNavidrome
             PlaylistMessage.Visibility = Visibility.Visible;
             try
             {
+                long t0 = DebugLog.Now;
                 var lists = await Subsonic.GetPlaylistsAsync();
+                DebugLog.Write("playlists: " + lists.Count + " fetched in " + (DebugLog.Now - t0) + " ms");
                 playlists.Clear();
                 foreach (var c in lists.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
                 {
@@ -128,6 +130,7 @@ namespace WpNavidrome
 
         void MainPivot_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {
+            DebugLog.Write("main: pivot " + MainPivot.SelectedIndex);
             if (MainPivot.SelectedIndex == OfflinePivot && offlineDirty) RefreshOffline();
             if (!AppSettings.IsConfigured) return;
             if (MainPivot.SelectedIndex == AlbumsPivot && !albumsLoaded) LoadAlbumsAsync();
@@ -144,9 +147,15 @@ namespace WpNavidrome
             AlbumMessage.Visibility = Visibility.Visible;
             try
             {
+                long t0 = DebugLog.Now;
                 var albums = await Subsonic.GetAllAlbumsAsync();
+                long t1 = DebugLog.Now;
                 var items = albums.Select(a => new CollectionItem(a, a.Artist));
-                AlbumGrid.ItemsSource = Group<CollectionItem>.ByLetter(items, i => i.Name);
+                var albumGroups = Group<CollectionItem>.ByLetter(items, i => i.Name);
+                long t2 = DebugLog.Now;
+                AlbumGrid.ItemsSource = albumGroups;
+                DebugLog.Write("albums: " + albums.Count + " fetched " + (t1 - t0) + " ms, grouped " + (t2 - t1)
+                    + " ms, bound " + (DebugLog.Now - t2) + " ms");
                 albumsLoaded = true;
                 AlbumMessage.Text = "no albums on the server";
                 AlbumMessage.Visibility = albums.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -174,14 +183,19 @@ namespace WpNavidrome
             SongMessage.Visibility = Visibility.Visible;
             try
             {
+                long t0 = DebugLog.Now;
                 var songs = await Subsonic.GetAllSongsAsync();
+                long t1 = DebugLog.Now;
                 var groups = Group<TrackItem>.ByLetter(
                     songs.Select(t => new TrackItem(t, "", t.Artist)), i => i.Title);
                 songItems = groups.SelectMany(g => g).ToList();
                 allSongs = songItems.Select(i => i.Track).ToList();
                 songItemsById = new Dictionary<string, TrackItem>();
                 foreach (var i in songItems) songItemsById[i.Track.Id ?? ""] = i;
+                long t2 = DebugLog.Now;
                 AllSongList.ItemsSource = groups;
+                DebugLog.Write("songs: " + songs.Count + " fetched " + (t1 - t0) + " ms, grouped " + (t2 - t1)
+                    + " ms, bound " + (DebugLog.Now - t2) + " ms");
                 songsLoaded = true;
                 SongCountText.Text = songs.Count + " songs";
                 ShuffleAllButton.Visibility = songs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -205,6 +219,7 @@ namespace WpNavidrome
 
         void RefreshOffline()
         {
+            long t0 = DebugLog.Now;
             offlineDirty = false;
             var all = Library.Instance.All();
             StorageText.Text = Storage.FormatBytes(Library.Instance.TotalBytes());
@@ -225,6 +240,7 @@ namespace WpNavidrome
             offlineTracks = all;
             offlineItems = all.Select(t => new TrackItem(t, "", t.Artist + " · " + t.Album)).ToList();
             OfflineSongs.ItemsSource = offlineItems;
+            DebugLog.Write("offline: " + all.Count + " songs refreshed in " + (DebugLog.Now - t0) + " ms");
         }
 
         void Collection_Tap(object sender, System.Windows.Input.GestureEventArgs e)
@@ -332,16 +348,18 @@ namespace WpNavidrome
             if (started) OpenPlayer();
         }
 
-        void TrackDownload_Click(object sender, RoutedEventArgs e)
+        void TrackDownload_Tap(object sender, System.Windows.Input.GestureEventArgs e)
         {
+            e.Handled = true; // do not also start the song under the icon
             var item = ((FrameworkElement)sender).DataContext as TrackItem;
             if (item == null) return;
             DownloadManager.Instance.Enqueue(new[] { item.Track });
             item.Refresh();
         }
 
-        void TrackDelete_Click(object sender, RoutedEventArgs e)
+        void TrackDelete_Tap(object sender, System.Windows.Input.GestureEventArgs e)
         {
+            e.Handled = true; // do not also start the song under the icon
             var item = ((FrameworkElement)sender).DataContext as TrackItem;
             if (item == null) return;
             var answer = MessageBox.Show("Delete \"" + item.Title + "\" from the phone?", "delete", MessageBoxButton.OKCancel);

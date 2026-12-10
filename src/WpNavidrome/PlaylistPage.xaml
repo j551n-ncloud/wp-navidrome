@@ -26,13 +26,13 @@
                 </StackPanel>
                 <TextBlock Grid.Column="2" Text="{Binding Length}" FontSize="14" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center" Margin="8,0"/>
                 <Grid Grid.Column="3">
-                    <Button Style="{StaticResource RoundButton}" Width="44" Height="44" HorizontalAlignment="Right" Click="TrackDelete_Click" Visibility="{Binding DeleteVisibility}">
+                    <Border Width="44" Height="44" HorizontalAlignment="Right" Background="Transparent" Tap="TrackDelete_Tap" Visibility="{Binding DeleteVisibility}">
                         <Image Source="/Assets/Icons/delete.png" Width="44" Height="44"/>
-                    </Button>
+                    </Border>
                     <TextBlock Text="{Binding StateText}" FontSize="14" Foreground="{StaticResource PhoneAccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="{Binding TextVisibility}"/>
-                    <Button Style="{StaticResource RoundButton}" Width="44" Height="44" HorizontalAlignment="Right" Click="TrackDownload_Click" Visibility="{Binding ButtonVisibility}">
+                    <Border Width="44" Height="44" HorizontalAlignment="Right" Background="Transparent" Tap="TrackDownload_Tap" Visibility="{Binding ButtonVisibility}">
                         <Image Source="/Assets/Icons/download.png" Width="44" Height="44"/>
-                    </Button>
+                    </Border>
                 </Grid>
             </Grid>
         </DataTemplate>

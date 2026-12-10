@@ -178,8 +178,9 @@ namespace WpNavidrome
             if (item != null) Play(items.IndexOf(item), false);
         }
 
-        void TrackDelete_Click(object sender, RoutedEventArgs e)
+        void TrackDelete_Tap(object sender, System.Windows.Input.GestureEventArgs e)
         {
+            e.Handled = true; // do not also start the song under the icon
             var item = ((FrameworkElement)sender).DataContext as TrackItem;
             if (item == null) return;
             var answer = MessageBox.Show("Delete \"" + item.Title + "\" from the phone?", "delete", MessageBoxButton.OKCancel);
@@ -187,8 +188,9 @@ namespace WpNavidrome
             Library.Instance.Remove(new[] { item.Track.Id });
         }
 
-        void TrackDownload_Click(object sender, RoutedEventArgs e)
+        void TrackDownload_Tap(object sender, System.Windows.Input.GestureEventArgs e)
         {
+            e.Handled = true; // do not also start the song under the icon
             var item = ((FrameworkElement)sender).DataContext as TrackItem;
             if (item == null) return;
             DownloadManager.Instance.Enqueue(new[] { item.Track });

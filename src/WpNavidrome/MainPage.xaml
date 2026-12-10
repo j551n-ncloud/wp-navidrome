@@ -74,13 +74,13 @@
                 </StackPanel>
                 <TextBlock Grid.Column="1" Text="{Binding Length}" FontSize="14" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center" Margin="8,0"/>
                 <Grid Grid.Column="2">
-                    <Button Style="{StaticResource RoundButton}" Width="44" Height="44" HorizontalAlignment="Right" Click="TrackDelete_Click" Visibility="{Binding DeleteVisibility}">
+                    <Border Width="44" Height="44" HorizontalAlignment="Right" Background="Transparent" Tap="TrackDelete_Tap" Visibility="{Binding DeleteVisibility}">
                         <Image Source="/Assets/Icons/delete.png" Width="44" Height="44"/>
-                    </Button>
+                    </Border>
                     <TextBlock Text="{Binding StateText}" FontSize="14" Foreground="{StaticResource PhoneAccentBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="{Binding TextVisibility}"/>
-                    <Button Style="{StaticResource RoundButton}" Width="44" Height="44" HorizontalAlignment="Right" Click="TrackDownload_Click" Visibility="{Binding ButtonVisibility}">
+                    <Border Width="44" Height="44" HorizontalAlignment="Right" Background="Transparent" Tap="TrackDownload_Tap" Visibility="{Binding ButtonVisibility}">
                         <Image Source="/Assets/Icons/download.png" Width="44" Height="44"/>
-                    </Button>
+                    </Border>
                 </Grid>
             </Grid>
         </DataTemplate>
@@ -158,22 +158,24 @@
             </phone:PivotItem>
 
             <phone:PivotItem Header="offline">
-                <ScrollViewer>
-                    <StackPanel>
-                        <TextBlock x:Name="StorageText" FontSize="48" FontFamily="{StaticResource PhoneFontFamilySemiLight}"/>
-                        <TextBlock x:Name="StorageSub" FontSize="15" Foreground="{StaticResource DimBrush}"/>
-                        <CheckBox x:Name="OfflineModeBox" Margin="-12,8,0,0" Checked="OfflineMode_Changed" Unchecked="OfflineMode_Changed">
-                            <StackPanel>
-                                <TextBlock Text="offline mode" FontSize="20"/>
-                                <TextBlock Text="show and play only downloaded music" FontSize="14" Foreground="{StaticResource DimBrush}"/>
-                            </StackPanel>
-                        </CheckBox>
-                        <TextBlock Text="BY PLAYLIST" Style="{StaticResource SectionText}"/>
-                        <ItemsControl x:Name="OfflineGroups" ItemTemplate="{StaticResource CollectionTemplate}"/>
-                        <TextBlock Text="RECENTLY ADDED" Style="{StaticResource SectionText}"/>
-                        <ItemsControl x:Name="OfflineSongs" ItemTemplate="{StaticResource TrackTemplate}"/>
-                    </StackPanel>
-                </ScrollViewer>
+                <!-- A virtualized list: only the songs on screen are built, not all downloads. -->
+                <phone:LongListSelector x:Name="OfflineSongs" ItemTemplate="{StaticResource TrackTemplate}">
+                    <phone:LongListSelector.ListHeader>
+                        <StackPanel>
+                            <TextBlock x:Name="StorageText" FontSize="48" FontFamily="{StaticResource PhoneFontFamilySemiLight}"/>
+                            <TextBlock x:Name="StorageSub" FontSize="15" Foreground="{StaticResource DimBrush}"/>
+                            <CheckBox x:Name="OfflineModeBox" Margin="-12,8,0,0" Checked="OfflineMode_Changed" Unchecked="OfflineMode_Changed">
+                                <StackPanel>
+                                    <TextBlock Text="offline mode" FontSize="20"/>
+                                    <TextBlock Text="show and play only downloaded music" FontSize="14" Foreground="{StaticResource DimBrush}"/>
+                                </StackPanel>
+                            </CheckBox>
+                            <TextBlock Text="BY PLAYLIST" Style="{StaticResource SectionText}"/>
+                            <ItemsControl x:Name="OfflineGroups" ItemTemplate="{StaticResource CollectionTemplate}"/>
+                            <TextBlock Text="RECENTLY ADDED" Style="{StaticResource SectionText}"/>
+                        </StackPanel>
+                    </phone:LongListSelector.ListHeader>
+                </phone:LongListSelector>
             </phone:PivotItem>
         </phone:Pivot>
 

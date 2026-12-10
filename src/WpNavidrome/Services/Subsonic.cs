@@ -93,10 +93,15 @@ namespace WpNavidrome
             {
                 try
                 {
+                    long t0 = DebugLog.Now;
                     var xml = await Http.GetStringAsync(Url(method, args), 20);
+                    long t1 = DebugLog.Now;
                     var root = XElement.Parse(xml);
                     Check(root);
+                    long t2 = DebugLog.Now;
                     Storage.WriteText(cache, xml);
+                    DebugLog.Write("api " + method + " " + string.Join(",", args) + ": " + xml.Length / 1024 + " KB, net "
+                        + (t1 - t0) + " ms, parse " + (t2 - t1) + " ms, cache " + (DebugLog.Now - t2) + " ms");
                     return root;
                 }
                 catch (SubsonicException)
