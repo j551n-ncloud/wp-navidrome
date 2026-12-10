@@ -4,6 +4,13 @@ WpNavidrome is a Navidrome client for Windows Phone 8 and 8.1. It shows your pla
 
 <p align="center"><img src="docs/screenshot-player.png" width="300" alt="Screenshot from the Samsung ATIV S: the player streams a song as MP3 at 192 kbps, with the seek slider and the up next list"></p>
 
+In landscape the player shows a big cover with the next songs or the synced lyrics beside it:
+
+<p align="center">
+<img src="docs/screenshot-landscape.png" width="420" alt="Landscape player on the Samsung ATIV S: cover on the left, the next six songs on the right, shuffle, playback buttons and repeat below, and the seek bar over the full width">
+<img src="docs/screenshot-lyrics.png" width="420" alt="Landscape player with lyrics: the current line in the accent color, the next lines dimmed beside the cover">
+</p>
+
 ## Terms
 
 | Term | Meaning |
@@ -26,11 +33,14 @@ WpNavidrome is a Navidrome client for Windows Phone 8 and 8.1. It shows your pla
 - Offline mode: the app shows and plays only downloaded music.
 - Album covers are stored on the phone and also show offline.
 - A seek slider in the player moves to any point of the song.
+- Landscape player: cover left, up next or lyrics right, the seek bar over the full width.
 - Lyrics: tap the cover in the player. Synced lyrics (`.lrc` files on the server) follow the song line by line. The current line is large and in the accent color. Tap a line to go to it.
 - Downloaded songs keep their lyrics on the phone, so the lyrics also show offline.
 - Downloads can also go into the phone music library (Music + Videos and other apps). This setting uses the storage space twice, because the app also keeps its own copy.
 - Delete downloaded songs with the delete button, or hold an album on the offline page to delete all its songs.
 - The password is stored encrypted on the phone.
+- Albums and songs show the list of the last visit at once and check the server every 6 hours (or with the refresh button).
+- Settings show the cache size and can clear it. Covers of downloaded songs stay.
 
 ## Requirements
 
