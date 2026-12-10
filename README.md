@@ -35,7 +35,7 @@ WpNavidrome is a Navidrome client for Windows Phone 8 and 8.1. It shows your pla
 ## Requirements
 
 - A phone with Windows Phone 8.0 or 8.1.
-- A Windows PC (Windows 8 or newer, 64 bit) as build PC.
+- A Windows PC (Windows 8 or newer, 64 bit) as build PC. With the Mac build, you need it only once, to copy the reference assemblies and to unlock the phone.
 - A USB cable for the phone.
 - A Navidrome server that the phone can reach.
 
@@ -78,7 +78,37 @@ For a release build, run `build.cmd Release`. To build without installing, run `
 
 CAUTION: `install` on a phone that already has the app deletes all app data: settings, downloads and lyrics. Use it only for the first installation.
 
-### From the Mac
+### From the Mac, without Windows
+
+The Mac builds the XAP itself and installs it over USB. The build PC is only necessary once, to copy the reference assemblies.
+
+Terms for this section:
+
+| Term | Meaning |
+|---|---|
+| Reference assemblies | The Windows Phone 8.1 DLLs that the compiler needs. They come with the Windows Phone SDK. |
+| wpdeploy | A separate tool that installs XAPs over USB without Windows: https://github.com/j551n-ncloud/wpdeploy |
+
+Do these steps one time:
+
+1. Install .NET: `brew install dotnet`. The build uses its C# compiler.
+2. Install libusb: `brew install libusb`.
+3. Clone wpdeploy next to this repository, so that the folder is `../wpdeploy`. Set it up as its README tells you.
+4. Copy all DLLs from `C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\WindowsPhone\v8.1` on the build PC to `tools/macbuild/sdk/`.
+5. Copy `C:\Program Files (x86)\Windows Phone Silverlight Kits\8.1\Windows Metadata\Windows.winmd` to `tools/macbuild/sdk/`.
+
+Do not commit `tools/macbuild/sdk/`. The files belong to the Microsoft SDK. Git ignores the folder.
+
+To build and install:
+
+1. Connect the phone to the Mac and unlock its screen.
+2. Run `./deploy.sh mac`.
+
+The script builds the app with `tools/macbuild/build.py` and updates the app on the phone. The settings and the downloaded songs stay. For a release build, run `./deploy.sh mac Release`. To build only, run `./deploy.sh mac Debug nodeploy`.
+
+The Mac build does not check the XAML files. A XAML error shows as a crash when the page opens on the phone.
+
+### From the Mac, with the build PC
 
 1. Make sure that you can connect to the build PC with `ssh`.
 2. Connect the phone to the build PC and unlock its screen.
@@ -113,4 +143,5 @@ The script copies the project to `C:\build\wp-navidrome`, builds it and installs
 | `tools/make_icons.py` | Draws the icons. Run `python3 tools/make_icons.py` after a change. |
 | `tools/make-deployable.ps1` | Turns the MSBuild XAP into a side-loadable one. The raw XAP does not install. |
 | `build.cmd` | Builds, makes the deployable XAP, and installs on the build PC. |
-| `deploy.sh` | Copies the project from the Mac to the build PC and runs `build.cmd`. |
+| `deploy.sh` | `./deploy.sh mac` builds and installs on the Mac. Without `mac`, it copies the project to the build PC and runs `build.cmd`. |
+| `tools/macbuild/build.py` | Builds the side-loadable XAP on macOS or Linux, without MSBuild. |

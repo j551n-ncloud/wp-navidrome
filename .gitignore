@@ -7,3 +7,6 @@ obj/
 .DS_Store
 __pycache__/
 work/
+
+# Windows Phone SDK reference assemblies, copied from the build PC (not redistributable)
+tools/macbuild/sdk/
