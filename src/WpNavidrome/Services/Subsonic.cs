@@ -160,31 +160,75 @@ namespace WpNavidrome
 
         const int PageSize = 500;
 
-        // Every album on the server, page by page (getAlbumList2 returns at
-        // most 500 at a time).
+        // getAlbumList2 returns at most 500 albums at a time.
+        static string[] AlbumPage(int offset)
+        {
+            return new[] { "type", "alphabeticalByName", "size", PageSize.ToString(), "offset", offset.ToString() };
+        }
+
+        // Navidrome returns all songs for the query "" (two quote marks).
+        static string[] SongPage(int offset)
+        {
+            return new[] { "query", "\"\"", "artistCount", "0", "albumCount", "0",
+                "songCount", PageSize.ToString(), "songOffset", offset.ToString() };
+        }
+
+        // Every album on the server, page by page.
         public static async Task<List<Collection>> GetAllAlbumsAsync()
         {
             var all = new List<Collection>();
             for (int offset = 0; ; offset += PageSize)
             {
-                var root = await CallAsync("getAlbumList2", "type", "alphabeticalByName",
-                    "size", PageSize.ToString(), "offset", offset.ToString());
+                var root = await CallAsync("getAlbumList2", AlbumPage(offset));
                 var page = root.Descendants(Ns + "album").Select(ToAlbum).ToList();
                 all.AddRange(page);
                 if (page.Count < PageSize) return all;
             }
         }
 
-        // Every song on the server: Navidrome returns all songs for the
-        // query "" (two quote marks), page by page.
+        // Every song on the server, page by page.
         public static async Task<List<Track>> GetAllSongsAsync()
         {
             var all = new List<Track>();
             for (int offset = 0; ; offset += PageSize)
             {
-                var root = await CallAsync("search3", "query", "\"\"", "artistCount", "0", "albumCount", "0",
-                    "songCount", PageSize.ToString(), "songOffset", offset.ToString());
+                var root = await CallAsync("search3", SongPage(offset));
                 var page = root.Descendants(Ns + "song").Select(e => ToTrack(e, "all songs")).ToList();
+                all.AddRange(page);
+                if (page.Count < PageSize) return all;
+            }
+        }
+
+        // The album and song lists as they were last loaded, from the cache,
+        // or null if a page is missing. The main page shows them at once and then
+        // checks the server.
+        public static List<Collection> CachedAllAlbums()
+        {
+            return CachedPages("getAlbumList2", AlbumPage, "album", ToAlbum);
+        }
+
+        public static List<Track> CachedAllSongs()
+        {
+            return CachedPages("search3", SongPage, "song", e => ToTrack(e, "all songs"));
+        }
+
+        static List<T> CachedPages<T>(string method, Func<int, string[]> args, string element, Func<XElement, T> map)
+        {
+            var all = new List<T>();
+            for (int offset = 0; ; offset += PageSize)
+            {
+                var text = Storage.ReadText(CachePath(method, args(offset)));
+                if (text == null) return null;
+                XElement root;
+                try
+                {
+                    root = XElement.Parse(text);
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+                var page = root.Descendants(Ns + element).Select(map).ToList();
                 all.AddRange(page);
                 if (page.Count < PageSize) return all;
             }

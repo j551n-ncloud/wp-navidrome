@@ -139,32 +139,61 @@ namespace WpNavidrome
 
         // All albums as a cover grid, A to Z. Loaded the first time the
         // pivot opens; covers load only for tiles that come on screen.
+        // Albums and songs show the list of the last visit at once from the
+        // cache, then load the server list and show it only if it changed.
         async void LoadAlbumsAsync()
         {
             if (albumsLoading) return;
             albumsLoading = true;
-            AlbumMessage.Text = "loading albums...";
-            AlbumMessage.Visibility = Visibility.Visible;
+            long t0 = DebugLog.Now;
+            var cached = AppSettings.OfflineMode ? null : Subsonic.CachedAllAlbums();
+            if (cached != null)
+            {
+                ShowAlbums(cached);
+                DebugLog.Write("albums: " + cached.Count + " from cache in " + (DebugLog.Now - t0) + " ms");
+            }
+            else
+            {
+                AlbumMessage.Text = "loading albums...";
+                AlbumMessage.Visibility = Visibility.Visible;
+            }
             try
             {
-                long t0 = DebugLog.Now;
+                t0 = DebugLog.Now;
                 var albums = await Subsonic.GetAllAlbumsAsync();
                 long t1 = DebugLog.Now;
-                var items = albums.Select(a => new CollectionItem(a, a.Artist));
-                var albumGroups = Group<CollectionItem>.ByLetter(items, i => i.Name);
-                long t2 = DebugLog.Now;
-                AlbumGrid.ItemsSource = albumGroups;
-                DebugLog.Write("albums: " + albums.Count + " fetched " + (t1 - t0) + " ms, grouped " + (t2 - t1)
-                    + " ms, bound " + (DebugLog.Now - t2) + " ms");
-                albumsLoaded = true;
-                AlbumMessage.Text = "no albums on the server";
-                AlbumMessage.Visibility = albums.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                if (cached != null && Same(cached, albums, a => a.Id + "|" + a.Name + "|" + a.Artist + "|" + a.CoverId))
+                {
+                    DebugLog.Write("albums: server unchanged, checked in " + (t1 - t0) + " ms");
+                }
+                else
+                {
+                    ShowAlbums(albums);
+                    DebugLog.Write("albums: " + albums.Count + " from server in " + (t1 - t0) + " ms, shown in " + (DebugLog.Now - t1) + " ms");
+                }
             }
             catch (Exception ex)
             {
-                AlbumMessage.Text = ex.Message;
+                if (cached == null) AlbumMessage.Text = ex.Message;
+                DebugLog.Write("albums: " + ex.Message);
             }
             albumsLoading = false;
+        }
+
+        void ShowAlbums(List<Collection> albums)
+        {
+            AlbumGrid.ItemsSource = Group<CollectionItem>.ByLetter(albums.Select(a => new CollectionItem(a, a.Artist)), i => i.Name);
+            albumsLoaded = true;
+            AlbumMessage.Text = "no albums on the server";
+            AlbumMessage.Visibility = albums.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        static bool Same<T>(List<T> a, List<T> b, Func<T, string> key)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+                if (key(a[i]) != key(b[i])) return false;
+            return true;
         }
 
         void AlbumGrid_ItemRealized(object sender, ItemRealizationEventArgs e)
@@ -179,34 +208,54 @@ namespace WpNavidrome
         {
             if (songsLoading) return;
             songsLoading = true;
-            SongMessage.Text = "loading songs...";
-            SongMessage.Visibility = Visibility.Visible;
+            long t0 = DebugLog.Now;
+            var cached = AppSettings.OfflineMode ? null : Subsonic.CachedAllSongs();
+            if (cached != null)
+            {
+                ShowSongs(cached);
+                DebugLog.Write("songs: " + cached.Count + " from cache in " + (DebugLog.Now - t0) + " ms");
+            }
+            else
+            {
+                SongMessage.Text = "loading songs...";
+                SongMessage.Visibility = Visibility.Visible;
+            }
             try
             {
-                long t0 = DebugLog.Now;
+                t0 = DebugLog.Now;
                 var songs = await Subsonic.GetAllSongsAsync();
                 long t1 = DebugLog.Now;
-                var groups = Group<TrackItem>.ByLetter(
-                    songs.Select(t => new TrackItem(t, "", t.Artist)), i => i.Title);
-                songItems = groups.SelectMany(g => g).ToList();
-                allSongs = songItems.Select(i => i.Track).ToList();
-                songItemsById = new Dictionary<string, TrackItem>();
-                foreach (var i in songItems) songItemsById[i.Track.Id ?? ""] = i;
-                long t2 = DebugLog.Now;
-                AllSongList.ItemsSource = groups;
-                DebugLog.Write("songs: " + songs.Count + " fetched " + (t1 - t0) + " ms, grouped " + (t2 - t1)
-                    + " ms, bound " + (DebugLog.Now - t2) + " ms");
-                songsLoaded = true;
-                SongCountText.Text = songs.Count + " songs";
-                ShuffleAllButton.Visibility = songs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-                SongMessage.Text = "no songs on the server";
-                SongMessage.Visibility = songs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                if (cached != null && Same(cached, songs, t => t.Id + "|" + t.Title + "|" + t.Artist))
+                {
+                    DebugLog.Write("songs: server unchanged, checked in " + (t1 - t0) + " ms");
+                }
+                else
+                {
+                    ShowSongs(songs);
+                    DebugLog.Write("songs: " + songs.Count + " from server in " + (t1 - t0) + " ms, shown in " + (DebugLog.Now - t1) + " ms");
+                }
             }
             catch (Exception ex)
             {
-                SongMessage.Text = ex.Message;
+                if (cached == null) SongMessage.Text = ex.Message;
+                DebugLog.Write("songs: " + ex.Message);
             }
             songsLoading = false;
+        }
+
+        void ShowSongs(List<Track> songs)
+        {
+            var groups = Group<TrackItem>.ByLetter(songs.Select(t => new TrackItem(t, "", t.Artist)), i => i.Title);
+            songItems = groups.SelectMany(g => g).ToList();
+            allSongs = songItems.Select(i => i.Track).ToList();
+            songItemsById = new Dictionary<string, TrackItem>();
+            foreach (var i in songItems) songItemsById[i.Track.Id ?? ""] = i;
+            AllSongList.ItemsSource = groups;
+            songsLoaded = true;
+            SongCountText.Text = songs.Count + " songs";
+            ShuffleAllButton.Visibility = songs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            SongMessage.Text = "no songs on the server";
+            SongMessage.Visibility = songs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         void ShuffleAll_Click(object sender, RoutedEventArgs e)
