@@ -8,5 +8,6 @@ obj/
 __pycache__/
 work/
 
-# Windows Phone SDK reference assemblies, copied from the build PC (not redistributable)
+# Windows Phone SDK reference assemblies and MDIL tools, copied from the build PC (not redistributable)
 tools/macbuild/sdk/
+tools/macbuild/mdil/

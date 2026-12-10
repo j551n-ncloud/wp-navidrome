@@ -118,15 +118,31 @@ The script builds the app with `tools/macbuild/build.py` and updates the app on 
 
 The Mac build does not check the XAML files. A XAML error shows as a crash when the page opens on the phone.
 
-#### Precompile on the build PC (recommended)
+#### Precompile (recommended)
 
-Without precompiled code, the phone compiles each method at first use, on every app start. All pages then load slowly. AppDeployCmd on the build PC does this step on its own. The Mac build can let the build PC do only this step:
+Without precompiled code, the phone compiles each method at first use, on every app start. All pages then load slowly. AppDeployCmd on a Windows PC does this step on its own. `deploy.sh mac` does it too, with Wine on this Mac:
+
+```sh
+./deploy.sh mac Release
+```
+
+`tools/macbuild/precompile.py` runs `MDILXAPCompile.exe` under Wine and puts the precompiled DLLs in the XAP. The result is byte for byte the same as on a Windows PC.
+
+Do this one time:
+
+```sh
+tools/macbuild/setup-mdil.sh windows-pc
+```
+
+That installs Wine with wine-mono under `~/Applications` and `~/.wine-mdil`, and copies `MdilXapCompilev8.0` from the Windows Phone 8.1 SDK on that PC to `tools/macbuild/mdil/`. Without the PC argument, copy the folder there by hand. Git ignores it, the files are not redistributable.
+
+To precompile on a Windows PC instead, set `WP_MDIL_HOST`:
 
 ```sh
 WP_MDIL_HOST=user@windows-pc ./deploy.sh mac Release
 ```
 
-The Mac builds the XAP, `tools/macbuild/precompile.py` sends it to the build PC, runs `MDILXAPCompile.exe` there and gets the precompiled XAP back. The Mac then installs it. The build PC needs the Windows Phone 8.1 SDK and the OpenSSH server.
+Without either, the app still installs, just with slow pages.
 
 ### From the Mac, with the build PC
 
@@ -165,4 +181,5 @@ The script copies the project to `C:\build\wp-navidrome`, builds it and installs
 | `build.cmd` | Builds, makes the deployable XAP, and installs on the build PC. |
 | `deploy.sh` | `./deploy.sh mac` builds and installs on the Mac. Without `mac`, it copies the project to the build PC and runs `build.cmd`. |
 | `tools/macbuild/build.py` | Builds the side-loadable XAP on macOS or Linux, without MSBuild. |
-| `tools/macbuild/precompile.py` | Precompiles a XAP to MDIL on the build PC over SSH. |
+| `tools/macbuild/precompile.py` | Precompiles a XAP to MDIL, with Wine on the Mac or on a Windows PC over SSH. |
+| `tools/macbuild/setup-mdil.sh` | One-time setup for the local precompile: Wine, wine-mono, the MDIL tools. |
