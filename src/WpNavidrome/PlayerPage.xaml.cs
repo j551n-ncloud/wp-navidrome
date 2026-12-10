@@ -43,6 +43,7 @@ namespace WpNavidrome
         public PlayerPage()
         {
             InitializeComponent();
+            PlayerGrid.SizeChanged += (s, e) => FitCover();
             timer.Tick += (s, e) => UpdatePosition();
             seekTimer.Tick += (s, e) => Seek();
             lyricsTimer.Tick += (s, e) => UpdateLyrics();
@@ -56,7 +57,153 @@ namespace WpNavidrome
             shownTrackId = null;
             UpdateModeButtons();
             UpdateTrack();
+            ApplyLayout(Orientation);
             if (!App.Obscured) timer.Start();
+        }
+
+        protected override void OnOrientationChanged(OrientationChangedEventArgs e)
+        {
+            base.OnOrientationChanged(e);
+            ApplyLayout(e.Orientation);
+        }
+
+        bool landscape;
+        // Landscape: the right column shows up next, or the lyrics after a tap on the cover.
+        bool lyricsWanted;
+
+        // Portrait: header, cover (with shuffle, repeat and the source beside it), track
+        // info, seek bar, buttons and up next from top to bottom; lyrics open over the page
+        // with a tap on the cover.
+        // Landscape: a big cover left and up next or lyrics right; below them the track
+        // info with the source on the left and shuffle, buttons and repeat on the right;
+        // the seek bar over the full width at the bottom.
+        void ApplyLayout(PageOrientation orientation)
+        {
+            landscape = (orientation & PageOrientation.Landscape) != 0;
+            var auto = GridLength.Auto;
+            var star = new GridLength(1, GridUnitType.Star);
+            PlayerGrid.RowDefinitions[0].Height = landscape ? star : auto;
+            PlayerGrid.RowDefinitions[5].Height = landscape ? auto : star;
+            PlayerGrid.Margin = landscape ? new Thickness(12, 8, 12, 0) : new Thickness(24, 20, 24, 0);
+
+            if (landscape)
+            {
+                Place(CoverPanel, 0, 0, 1, 1);
+                Place(LyricsPanel, 0, 1, 1, 1);
+                Place(UpNextPanel, 0, 1, 1, 1);
+                Place(TrackInfo, 3, 0, 1, 1);
+                Place(ControlsRow, 3, 1, 1, 1);
+                Place(SeekRow, 4, 0, 1, 2);
+                // Shuffle and repeat go around the playback buttons, the source under the title.
+                MoveTo(ShuffleButton, ControlsRow, 0);
+                MoveTo(RepeatButton, ControlsRow, ControlsRow.Children.Count);
+                MoveTo(SourcePanel, TrackInfo, TrackInfo.Children.Count);
+            }
+            else
+            {
+                MoveTo(ShuffleButton, SideIcons, 0);
+                MoveTo(RepeatButton, SideIcons, 1);
+                MoveTo(SourcePanel, CoverPanel, CoverPanel.Children.Count);
+                Place(CoverPanel, 1, 0, 1, 2);
+                Place(LyricsPanel, 0, 0, 6, 2);
+                Place(TrackInfo, 2, 0, 1, 2);
+                Place(SeekRow, 3, 0, 1, 2);
+                Place(ControlsRow, 4, 0, 1, 2);
+                Place(UpNextPanel, 5, 0, 1, 2);
+            }
+            HeaderPanel.Visibility = landscape ? Visibility.Collapsed : Visibility.Visible;
+            ArtistLine.Visibility = landscape ? Visibility.Visible : Visibility.Collapsed;
+            SideIcons.Visibility = landscape ? Visibility.Collapsed : Visibility.Visible;
+            CoverPanel.Margin = new Thickness(0, landscape ? 0 : 12, 0, 0);
+            CoverPanel.ColumnDefinitions[1].Width = landscape ? new GridLength(0) : star;
+            SetCoverSize(300);
+            CoverPanel.VerticalAlignment = landscape ? VerticalAlignment.Center : VerticalAlignment.Top;
+
+            TrackInfo.VerticalAlignment = landscape ? VerticalAlignment.Center : VerticalAlignment.Top;
+            TitleText.Margin = new Thickness(0, landscape ? 0 : 16, 0, 0);
+            TitleText.FontSize = landscape ? 24 : 28;
+            SourcePanel.Margin = landscape ? new Thickness(0, 2, 0, 0) : new Thickness(16, 0, 0, 0);
+            SourcePanel.Orientation = landscape ? System.Windows.Controls.Orientation.Horizontal : System.Windows.Controls.Orientation.Vertical;
+            SourceText.Margin = new Thickness(0, 0, landscape ? 8 : 0, 0);
+            ShuffleButton.Margin = new Thickness(0, 0, landscape ? 12 : 0, 0);
+            RepeatButton.Margin = landscape ? new Thickness(12, 0, 0, 0) : new Thickness(0, 8, 0, 0);
+            ShuffleButton.VerticalAlignment = RepeatButton.VerticalAlignment = VerticalAlignment.Center;
+            ControlsRow.Margin = new Thickness(0, landscape ? 2 : 12, 0, 0);
+            ControlsRow.HorizontalAlignment = HorizontalAlignment.Center;
+            // The play button sits between previous and next; less room around it in landscape.
+            PlayPauseButton.Margin = new Thickness(landscape ? 20 : 32, 0, landscape ? 20 : 32, 0);
+            SeekRow.Margin = new Thickness(0, landscape ? 0 : 4, 0, -6);
+
+            UpNextPanel.Margin = new Thickness(landscape ? 20 : 0, landscape ? -18 : 0, 0, 0);
+            UpNextPanel.Visibility = Visibility.Visible;
+
+            // Lyrics: an overlay in portrait, the right column in landscape.
+            LyricsPanel.Margin = landscape ? new Thickness(20, 0, 0, 0) : new Thickness(-24, -20, -24, 0);
+            LyricsPanel.Background = landscape ? new SolidColorBrush(Colors.Black) : new SolidColorBrush(Color.FromArgb(0xE6, 0, 0, 0));
+            LyricsHint.Visibility = landscape ? Visibility.Collapsed : Visibility.Visible;
+            LyricsTitle.Visibility = landscape ? Visibility.Collapsed : Visibility.Visible;
+            LyricsHeader.Margin = landscape ? new Thickness(0) : new Thickness(24, 20, 24, 8);
+            LyricsScroll.Margin = landscape ? new Thickness(0) : new Thickness(24, 0, 24, 0);
+            ShowLyricsStatus();
+            shownTrackId = null; // refill up next: landscape shows more songs
+            UpdateTrack();
+            if (landscape && lyricsWanted)
+            {
+                OpenLyrics();
+            }
+            else
+            {
+                CloseLyrics();
+            }
+            Dispatcher.BeginInvoke(FitCover);
+        }
+
+        // Portrait: a fixed 300 px cover. Landscape: the left column is exactly as wide as
+        // the cover, so long titles end with "..." instead of pushing the buttons out, and
+        // the cover fills the height that is left above the track info.
+        void SetCoverSize(double size)
+        {
+            CoverImage.Width = CoverImage.Height = CoverBack.Width = CoverBack.Height = size;
+            CoverPanel.ColumnDefinitions[0].Width = new GridLength(size);
+            PlayerGrid.ColumnDefinitions[0].Width = landscape ? new GridLength(size) : GridLength.Auto;
+        }
+
+        void FitCover()
+        {
+            if (!landscape) return;
+            double room = PlayerGrid.RowDefinitions[0].ActualHeight - 8;
+            if (room <= 0) return;
+            double size = Math.Max(200, Math.Min(330, Math.Floor(room)));
+            if (Math.Abs(size - CoverImage.Width) >= 2) SetCoverSize(size);
+        }
+
+        // In landscape the lyrics status shows only when there are no lyrics to show.
+        void ShowLyricsStatus()
+        {
+            bool hide = landscape && lyricBlocks != null && lyricBlocks.Count > 0;
+            LyricsStatus.Visibility = hide ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        static void MoveTo(FrameworkElement element, Panel target, int index)
+        {
+            var parent = element.Parent as Panel;
+            if (parent == target) return;
+            if (parent != null) parent.Children.Remove(element);
+            target.Children.Insert(Math.Min(index, target.Children.Count), element);
+        }
+
+        void CloseLyrics()
+        {
+            LyricsPanel.Visibility = Visibility.Collapsed;
+            lyricsTimer.Stop();
+        }
+
+        static void Place(FrameworkElement e, int row, int column, int rowSpan, int columnSpan)
+        {
+            Grid.SetRow(e, row);
+            Grid.SetColumn(e, column);
+            Grid.SetRowSpan(e, rowSpan);
+            Grid.SetColumnSpan(e, columnSpan);
         }
 
         // Lock screen, call or toast over the page: stop the position and lyrics
@@ -111,8 +258,10 @@ namespace WpNavidrome
             lyricsTrackId = null;
             LyricsPanel.Visibility = Visibility.Collapsed;
             lyricsTimer.Stop();
+            if (landscape && lyricsWanted) OpenLyrics(); // open lyrics follow the song
 
             ArtistText.Text = (audio.Artist ?? "").ToLower();
+            ArtistLine.Text = audio.Artist ?? "";
             TitleText.Text = audio.Title ?? "";
             bool local = audio.Source != null && !audio.Source.IsAbsoluteUri;
             SourceText.Text = local ? "offline" : "streaming";
@@ -150,7 +299,7 @@ namespace WpNavidrome
             var dim = (Brush)Application.Current.Resources["DimBrush"];
             var next = queue.Skip(position + 1).ToList();
             if (PlaylistStore.Repeat == RepeatMode.All) next.AddRange(queue.Take(position)); // wraps around
-            UpNextList.ItemsSource = next.Take(3).Select(t =>
+            UpNextList.ItemsSource = next.Take(landscape ? 6 : 3).Select(t =>
             {
                 bool offline = Library.Instance.Has(t.Id);
                 return new UpNextEntry { Title = t.Title, State = offline ? "offline" : "stream", StateBrush = offline ? accent : dim };
@@ -264,7 +413,19 @@ namespace WpNavidrome
 
         // Tap the cover to show the lyrics of the current song. Synced lyrics
         // follow the song line by line; tapping a line jumps there.
-        async void Cover_Tap(object sender, System.Windows.Input.GestureEventArgs e)
+        void Cover_Tap(object sender, System.Windows.Input.GestureEventArgs e)
+        {
+            if (landscape && LyricsPanel.Visibility == Visibility.Visible)
+            {
+                lyricsWanted = false;
+                CloseLyrics();
+                return;
+            }
+            lyricsWanted = true;
+            OpenLyrics();
+        }
+
+        async void OpenLyrics()
         {
             var audio = Player.CurrentAudio();
             if (audio == null) return;
@@ -305,6 +466,7 @@ namespace WpNavidrome
             if (lines == null || lines.Count == 0)
             {
                 LyricsStatus.Text = "no lyrics found for this song";
+                ShowLyricsStatus();
                 return;
             }
             bool synced = IsSynced();
@@ -337,6 +499,7 @@ namespace WpNavidrome
                 LyricsLines.Children.Add(block);
             }
             LyricsScroll.ScrollToVerticalOffset(0);
+            ShowLyricsStatus();
             if (synced)
             {
                 LyricsContent.UpdateLayout(); // positions are needed to scroll to a line
@@ -406,6 +569,7 @@ namespace WpNavidrome
 
         void LyricsPanel_Tap(object sender, System.Windows.Input.GestureEventArgs e)
         {
+            lyricsWanted = false;
             LyricsPanel.Visibility = Visibility.Collapsed;
             lyricsTimer.Stop();
         }

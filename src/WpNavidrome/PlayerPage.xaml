@@ -7,7 +7,7 @@
     FontFamily="{StaticResource PhoneFontFamilyNormal}"
     FontSize="{StaticResource PhoneFontSizeNormal}"
     Foreground="White"
-    SupportedOrientations="Portrait" Orientation="Portrait"
+    SupportedOrientations="PortraitOrLandscape" Orientation="Portrait"
     shell:SystemTray.IsVisible="True">
 
     <phone:PhoneApplicationPage.Resources>
@@ -66,37 +66,58 @@
     </phone:PhoneApplicationPage.Resources>
 
     <Grid x:Name="LayoutRoot" Background="Black">
-        <StackPanel Margin="24,20,24,0">
-            <TextBlock Text="NOW PLAYING" FontSize="14" FontFamily="{StaticResource PhoneFontFamilySemiBold}"/>
-            <TextBlock x:Name="ArtistText" FontSize="56" FontFamily="{StaticResource PhoneFontFamilyLight}" TextTrimming="WordEllipsis" Margin="-3,-4,0,0"/>
+        <!-- Portrait: header, cover, track info, seek bar, buttons, up next from top to bottom.
+             Landscape: cover left and lyrics right, below them track info left and buttons and
+             seek bar right. ApplyLayout in the code moves the parts. -->
+        <Grid x:Name="PlayerGrid" Margin="24,20,24,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-            <Grid Margin="0,12,0,0">
+            <StackPanel x:Name="HeaderPanel" Grid.ColumnSpan="2">
+                <TextBlock Text="NOW PLAYING" FontSize="14" FontFamily="{StaticResource PhoneFontFamilySemiBold}"/>
+                <TextBlock x:Name="ArtistText" FontSize="56" FontFamily="{StaticResource PhoneFontFamilyLight}" TextTrimming="WordEllipsis" Margin="-3,-4,0,0"/>
+            </StackPanel>
+
+            <Grid x:Name="CoverPanel" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0" VerticalAlignment="Top">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="300"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <Rectangle Width="300" Height="300" Fill="{StaticResource PanelBrush}" Tap="Cover_Tap"/>
+                <Rectangle x:Name="CoverBack" Width="300" Height="300" Fill="{StaticResource PanelBrush}" Tap="Cover_Tap"/>
                 <Image x:Name="CoverImage" Width="300" Height="300" Stretch="UniformToFill" Tap="Cover_Tap"/>
                 <!-- Shuffle and repeat: white when on, dim when off. -->
-                <StackPanel Grid.Column="1" Margin="4,-6,0,0" VerticalAlignment="Top" HorizontalAlignment="Left">
-                    <Button Style="{StaticResource PlainButton}" Width="64" Height="64" Click="Shuffle_Click">
+                <StackPanel x:Name="SideIcons" Grid.Column="1" Margin="4,-6,0,0" VerticalAlignment="Top" HorizontalAlignment="Left">
+                    <Button x:Name="ShuffleButton" Style="{StaticResource PlainButton}" Width="64" Height="64" Click="Shuffle_Click">
                         <Image x:Name="ShuffleIcon" Source="/Assets/Icons/shuffle.png" Width="64" Height="64" Opacity="0.35"/>
                     </Button>
-                    <Button Style="{StaticResource PlainButton}" Width="64" Height="64" Margin="0,8,0,0" Click="Repeat_Click">
+                    <Button x:Name="RepeatButton" Style="{StaticResource PlainButton}" Width="64" Height="64" Margin="0,8,0,0" Click="Repeat_Click">
                         <Image x:Name="RepeatIcon" Source="/Assets/Icons/repeat.png" Width="64" Height="64" Opacity="0.35"/>
                     </Button>
                 </StackPanel>
-                <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Bottom">
+                <StackPanel x:Name="SourcePanel" Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Bottom">
                     <TextBlock x:Name="SourceText" FontSize="14" FontFamily="{StaticResource PhoneFontFamilySemiBold}" Foreground="{StaticResource PhoneAccentBrush}"/>
                     <TextBlock x:Name="FormatText" FontSize="14" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Grid>
 
-            <TextBlock x:Name="TitleText" FontSize="28" FontFamily="{StaticResource PhoneFontFamilySemiLight}" TextTrimming="WordEllipsis" Margin="0,16,0,0"/>
-            <TextBlock x:Name="AlbumText" FontSize="17" Foreground="{StaticResource DimBrush}" TextTrimming="WordEllipsis"/>
+            <StackPanel x:Name="TrackInfo" Grid.Row="2" Grid.ColumnSpan="2">
+                <TextBlock x:Name="TitleText" FontSize="28" FontFamily="{StaticResource PhoneFontFamilySemiLight}" TextTrimming="WordEllipsis" Margin="0,16,0,0"/>
+                <TextBlock x:Name="ArtistLine" FontSize="17" Foreground="{StaticResource DimBrush}" TextTrimming="WordEllipsis" Visibility="Collapsed"/>
+                <TextBlock x:Name="AlbumText" FontSize="17" Foreground="{StaticResource DimBrush}" TextTrimming="WordEllipsis"/>
+            </StackPanel>
 
             <!-- Elapsed time, seek bar, total time in one row. -->
-            <Grid Margin="0,4,0,-6">
+            <Grid x:Name="SeekRow" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,4,0,-6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
@@ -107,11 +128,11 @@
                 <TextBlock x:Name="DurationText" Grid.Column="2" FontSize="13" Foreground="{StaticResource DimBrush}" VerticalAlignment="Center" MinWidth="34" TextAlignment="Right"/>
             </Grid>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
+            <StackPanel x:Name="ControlsRow" Grid.Row="4" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
                 <Button Style="{StaticResource RoundButton}" Click="Previous_Click">
                     <Image Source="/Assets/Icons/prev.png" Width="56" Height="56"/>
                 </Button>
-                <Button Style="{StaticResource RoundButton}" Width="76" Height="76" Margin="32,0" Click="PlayPause_Click">
+                <Button x:Name="PlayPauseButton" Style="{StaticResource RoundButton}" Width="76" Height="76" Margin="32,0" Click="PlayPause_Click">
                     <Image x:Name="PlayPauseIcon" Source="/Assets/Icons/pause.png" Width="76" Height="76"/>
                 </Button>
                 <Button Style="{StaticResource RoundButton}" Click="Next_Click">
@@ -119,6 +140,7 @@
                 </Button>
             </StackPanel>
 
+            <StackPanel x:Name="UpNextPanel" Grid.Row="5" Grid.ColumnSpan="2">
             <TextBlock Text="UP NEXT" Style="{StaticResource SectionText}" Margin="0,22,0,4"/>
             <ItemsControl x:Name="UpNextList">
                 <ItemsControl.ItemTemplate>
@@ -130,16 +152,16 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-        </StackPanel>
+            </StackPanel>
 
-        <Grid x:Name="LyricsPanel" Background="#E6000000" Visibility="Collapsed" Tap="LyricsPanel_Tap">
+        <Grid x:Name="LyricsPanel" Grid.RowSpan="6" Grid.ColumnSpan="2" Margin="-24,-20,-24,0" Background="#E6000000" Visibility="Collapsed" Tap="LyricsPanel_Tap">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
             <!-- Header: tap here (or on empty space) to close. Tapping a synced line seeks. -->
-            <StackPanel Margin="24,20,24,8" Background="Transparent">
-                <TextBlock Text="LYRICS · TAP HERE TO CLOSE" FontSize="14" FontFamily="{StaticResource PhoneFontFamilySemiBold}"/>
+            <StackPanel x:Name="LyricsHeader" Margin="24,20,24,8" Background="Transparent">
+                <TextBlock x:Name="LyricsHint" Text="LYRICS · TAP HERE TO CLOSE" FontSize="14" FontFamily="{StaticResource PhoneFontFamilySemiBold}"/>
                 <TextBlock x:Name="LyricsTitle" FontSize="28" FontFamily="{StaticResource PhoneFontFamilySemiLight}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                 <TextBlock x:Name="LyricsStatus" FontSize="15" Foreground="{StaticResource DimBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
             </StackPanel>
@@ -150,6 +172,7 @@
                     <Rectangle Height="360"/>
                 </StackPanel>
             </ScrollViewer>
+        </Grid>
         </Grid>
     </Grid>
 </phone:PhoneApplicationPage>
